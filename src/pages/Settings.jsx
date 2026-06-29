@@ -28,7 +28,7 @@ export default function Settings({ theme, onToggleTheme }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="editorial-panel p-5">
           <label className="block text-lg font-bold text-patrika-ink dark:text-white" htmlFor="news-language">News language</label>
-          <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">Kannada stories stay in Kannada. English stories stay in English; no translation is applied.</p>
+          <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">Kannada mode keeps Kannada stories in Kannada. English mode uses the backend's English article fields when available.</p>
           <select id="news-language" value={language} onChange={(event) => { const value = event.target.value; setLanguage(value); window.localStorage.setItem(LANGUAGE_STORAGE_KEY, value); }} className="mt-3 w-full rounded-lg border border-patrika-line bg-white p-3 font-semibold text-patrika-ink dark:border-white/15 dark:bg-patrika-dark dark:text-white">
             <option value="en">English news</option>
             <option value="kn">ಕನ್ನಡ ಸುದ್ದಿ (Kannada)</option>
@@ -97,24 +97,6 @@ export default function Settings({ theme, onToggleTheme }) {
               <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">
                 There is no login or signup required for reading and saving stories on this device.
               </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="editorial-panel p-5">
-          <div className="flex gap-4">
-            <ShieldCheck className="mt-1 h-5 w-5 text-patrika-marigold" aria-hidden="true" />
-            <div>
-              <h2 className="text-lg font-bold text-patrika-ink dark:text-white">Admin Access</h2>
-              <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">
-                Sign in to the administrative portal to manage users, news sources, and pending articles.
-              </p>
-              <Link
-                to="/admin"
-                className="mt-3 inline-flex items-center justify-center rounded-lg bg-patrika-navy px-4 py-2 text-sm font-bold text-white hover:bg-patrika-marigold transition dark:bg-white dark:text-patrika-navy dark:hover:bg-patrika-marigold dark:hover:text-white"
-              >
-                Go to Admin Portal
-              </Link>
             </div>
           </div>
         </section>

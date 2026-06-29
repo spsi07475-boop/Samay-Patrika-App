@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-user/
 dist-admin/
+release/
 .env
 .env.*
 !.env.example

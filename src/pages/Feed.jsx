@@ -61,11 +61,10 @@ export default function Feed() {
           (status.latest_updated_at !== lastStatus.latestUpdatedAt ||
             status.breaking_count !== lastStatus.breakingCount)
         ) {
-          console.log("Live feed status updated, re-fetching feed...", status);
           loadFeed();
         }
       } catch (err) {
-        console.warn("Silent polling error:", err);
+        if (import.meta.env.DEV) console.warn("Silent polling error:", err);
       }
     }, 20000); // Poll every 20 seconds
     return () => clearInterval(interval);

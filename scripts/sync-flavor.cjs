@@ -13,8 +13,14 @@ console.log(`Building and syncing flavor: ${flavor}...`);
 // 1. Run the vite build for the specific mode/flavor
 execSync(`npm run build:${flavor}`, { stdio: 'inherit' });
 
-// 2. Run capacitor sync to copy assets and update plugins
-execSync('npx cap sync android', { stdio: 'inherit' });
+// 2. Capacitor reads from webDir "dist", while Vite writes flavor-specific
+// outputs. Copy the selected flavor into dist before syncing native assets.
+const srcDist = path.resolve(__dirname, `../dist-${flavor}`);
+const capDist = path.resolve(__dirname, '../dist');
+if (!fs.existsSync(srcDist)) {
+  console.error(`Missing Vite output for ${flavor}: ${srcDist}`);
+  process.exit(1);
+}
 
 // 3. Define paths
 const srcPublic = path.resolve(__dirname, '../android/app/src/main/assets/public');
@@ -42,7 +48,13 @@ function copyDir(src, dest) {
   }
 }
 
-// 4. Move assets
+rmDir(capDist);
+copyDir(srcDist, capDist);
+
+// 4. Run capacitor sync to copy assets and update plugins
+execSync('npx cap sync android', { stdio: 'inherit' });
+
+// 5. Move assets
 console.log(`Moving assets to ${destPublic}...`);
 rmDir(destPublic);
 if (fs.existsSync(srcPublic)) {
