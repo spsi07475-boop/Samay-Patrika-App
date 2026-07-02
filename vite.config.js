@@ -1,9 +1,13 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { fileURLToPath, URL } from "node:url";
+
+const projectRoot = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineConfig(({ mode }) => {
   const appMode = mode === "admin" ? "admin" : "user";
   return {
+    root: projectRoot,
     plugins: [react()],
     define: {
       "import.meta.env.VITE_APP_MODE": JSON.stringify(appMode),
