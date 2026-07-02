@@ -34,6 +34,12 @@ The debug APK will be created under `android/app/build/outputs/apk/user/debug/`.
 
 For a signed release APK or AAB, create your own keystore locally and configure signing in Android Studio. Never commit keystores, passwords, `.env.user`, or `local.properties`.
 
+## Free GitHub updates
+
+Signed APK releases are built from version tags. Configure these repository secrets once: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. Every release must use the same keystore.
+
+To publish an update, increase `version` in `package.json`, increase `versionCode` and update `versionName` in `android/app/build.gradle`, merge the change to `main`, then create and push the matching tag (for example `v1.3.2`). GitHub Actions builds, verifies, and attaches `samaya-patrika-user.apk` to the release. Installed users can check Settings > App updates and Android will ask them to confirm installation.
+
 ## Android Studio alternative
 
 After `npm run cap:sync-user`, run `npm run cap:open`, select the `user` build variant, and use **Build > Build APK(s)**.

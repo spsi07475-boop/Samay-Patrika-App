@@ -1,10 +1,22 @@
-import { BellOff, Moon, Newspaper, ShieldCheck, Sun, UserRound } from "lucide-react";
+import { BellOff, Download, Moon, Newspaper, RefreshCw, ShieldCheck, Sun, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
 import { APP_NAME, getReaderLanguage, LANGUAGE_STORAGE_KEY } from "../constants";
 import { useEffect, useState } from "react";
+import { APP_VERSION, checkForAppUpdate, openAppUpdate } from "../services/appUpdate";
 
 export default function Settings({ theme, onToggleTheme }) {
   const [language, setLanguage] = useState(getReaderLanguage());
+  const [update, setUpdate] = useState(null);
+  const [updateState, setUpdateState] = useState("idle");
+  const checkUpdate = async () => {
+    setUpdateState("checking");
+    try {
+      setUpdate(await checkForAppUpdate());
+      setUpdateState("done");
+    } catch {
+      setUpdateState("error");
+    }
+  };
   useEffect(() => {
     document.title = `${APP_NAME} | Settings`;
   }, []);
@@ -26,6 +38,29 @@ export default function Settings({ theme, onToggleTheme }) {
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
+        <section className="editorial-panel p-5">
+          <div className="flex gap-4">
+            <Download className="mt-1 h-5 w-5 text-patrika-marigold" aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold text-patrika-ink dark:text-white">App updates</h2>
+              <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">
+                Installed version {APP_VERSION}. Updates are published free through GitHub Releases.
+              </p>
+              {updateState === "done" && !update?.available ? <p className="mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">You have the latest version.</p> : null}
+              {updateState === "error" ? <p className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300">The update check failed. Please try again when online.</p> : null}
+              {update?.available ? (
+                <button type="button" onClick={() => openAppUpdate(update.downloadUrl)} className="mt-3 inline-flex items-center gap-2 rounded-md bg-patrika-navy px-4 py-2.5 text-sm font-bold text-white dark:bg-white dark:text-patrika-navy">
+                  <Download className="h-4 w-4" /> Download version {update.latestVersion}
+                </button>
+              ) : (
+                <button type="button" onClick={checkUpdate} disabled={updateState === "checking"} className="mt-3 inline-flex items-center gap-2 rounded-md border border-patrika-line bg-white px-4 py-2.5 text-sm font-bold text-patrika-navy disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-white">
+                  <RefreshCw className={`h-4 w-4 ${updateState === "checking" ? "animate-spin" : ""}`} /> {updateState === "checking" ? "Checking…" : "Check for updates"}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+
         <section className="editorial-panel p-5">
           <label className="block text-lg font-bold text-patrika-ink dark:text-white" htmlFor="news-language">News language</label>
           <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">Kannada mode keeps Kannada stories in Kannada. English mode uses the backend's English article fields when available.</p>
