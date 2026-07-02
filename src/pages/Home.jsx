@@ -76,7 +76,8 @@ export default function Home() {
   }, [loadNews]);
 
   useEffect(() => {
-    const interval = setInterval(async () => {
+    const poll = async () => {
+      if (document.visibilityState !== "visible") return;
       try {
         const status = await getLiveStatus();
         if (
@@ -84,12 +85,14 @@ export default function Home() {
           (status.latest_updated_at !== lastStatus.latestUpdatedAt ||
             status.breaking_count !== lastStatus.breakingCount)
         ) {
+          console.log("Live news status updated, re-fetching news...", status);
           loadNews();
         }
       } catch (err) {
         if (import.meta.env.DEV) console.warn("Silent polling error:", err);
       }
-    }, 20000); // Poll every 20 seconds
+    };
+    const interval = setInterval(poll, 300000); // Pipeline refreshes every 15 minutes.
     return () => clearInterval(interval);
   }, [lastStatus, loadNews]);
 

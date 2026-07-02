@@ -53,7 +53,8 @@ export default function Feed() {
   }, [articles.length]);
 
   useEffect(() => {
-    const interval = setInterval(async () => {
+    const poll = async () => {
+      if (document.visibilityState !== "visible") return;
       try {
         const status = await getLiveStatus();
         if (
@@ -61,12 +62,14 @@ export default function Feed() {
           (status.latest_updated_at !== lastStatus.latestUpdatedAt ||
             status.breaking_count !== lastStatus.breakingCount)
         ) {
+          console.log("Live feed status updated, re-fetching feed...", status);
           loadFeed();
         }
       } catch (err) {
         if (import.meta.env.DEV) console.warn("Silent polling error:", err);
       }
-    }, 20000); // Poll every 20 seconds
+    };
+    const interval = setInterval(poll, 300000); // Pipeline refreshes every 15 minutes.
     return () => clearInterval(interval);
   }, [lastStatus, loadFeed]);
 
