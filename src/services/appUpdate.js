@@ -1,7 +1,7 @@
 import { Browser } from "@capacitor/browser";
 
-const RELEASE_API = "https://api.github.com/repos/spsi07475-boop/Samay-Patrika-App/releases/latest";
-const RELEASE_PAGE = "https://github.com/spsi07475-boop/Samay-Patrika-App/releases/latest";
+const RELEASE_API = "https://api.github.com/repos/spsi07475-boop/Samay-Patrika-Releases/releases/latest";
+const RELEASE_PAGE = "https://github.com/spsi07475-boop/Samay-Patrika-Releases/releases/latest";
 const USER_APK_NAME = "samaya-patrika-user.apk";
 
 export const APP_VERSION = __APP_VERSION__;

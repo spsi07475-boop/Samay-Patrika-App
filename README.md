@@ -36,7 +36,7 @@ For a signed release APK or AAB, create your own keystore locally and configure 
 
 ## Free GitHub updates
 
-Signed APK releases are built from version tags. Configure these repository secrets once: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`. Every release must use the same keystore.
+Signed APK releases are built from version tags and published to the public `spsi07475-boop/Samay-Patrika-Releases` repository. Configure these source-repository secrets once: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, and `RELEASES_TOKEN`. The release token needs Contents read/write access only to `Samay-Patrika-Releases`. Every release must use the same keystore.
 
 To publish an update, increase `version` in `package.json`, increase `versionCode` and update `versionName` in `android/app/build.gradle`, merge the change to `main`, then create and push the matching tag (for example `v1.3.2`). GitHub Actions builds, verifies, and attaches `samaya-patrika-user.apk` to the release. Installed users can check Settings > App updates and Android will ask them to confirm installation.
 

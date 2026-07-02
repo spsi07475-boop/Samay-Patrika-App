@@ -70,6 +70,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          repository: spsi07475-boop/Samay-Patrika-Releases
+          token: ${{ secrets.RELEASES_TOKEN }}
           generate_release_notes: true
           make_latest: true
           files: samaya-patrika-user.apk
