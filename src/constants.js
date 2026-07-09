@@ -24,22 +24,3 @@ export const CATEGORIES = [
   { label: "Udupi",          value: "Local Udupi News" },
   { label: "Mangaluru",      value: "Local Mangalore News" },
 ];
-
-export const DEV_FALLBACK_NEWS = [
-  {
-    id: "dev-samaya-1",
-    slug: null,
-    title: "Stories are temporarily unavailable",
-    summary:
-      "Please try refreshing in a moment. New stories will appear here when the edition is ready.",
-    imageUrl: "",
-    sourceName: "Samaya Patrika",
-    sourceUrl: "",
-    category: "Technology",
-    publishedAt: new Date().toISOString(),
-    author: "Samaya Patrika",
-    isBreaking: false,
-    tags: [],
-    content: "",
-  },
-];
