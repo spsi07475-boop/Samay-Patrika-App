@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowUpRight, Clock3 } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import BookmarkButton from "../components/BookmarkButton";
@@ -8,7 +8,6 @@ import LoadingSkeleton from "../components/LoadingSkeleton";
 import ShareButton from "../components/ShareButton";
 import { APP_NAME } from "../constants";
 import { useBookmarks } from "../hooks/useBookmarks";
-import { formatDate } from "../lib/formatDate";
 import { getArticleBySlug, getLatestNews } from "../services/newsApi";
 
 export default function ArticleDetail() {
@@ -114,17 +113,7 @@ export default function ArticleDetail() {
             </h1>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm font-semibold text-patrika-muted dark:text-white/60">
-              <span>{article.sourceName || "Unknown source"}</span><span aria-hidden="true">/</span>
-              <span>{article.language === "kn" ? "ಕನ್ನಡ" : "English"}</span><span aria-hidden="true">/</span>
-              <time dateTime={article.publishedAt}>
-                Published {formatDate(article.publishedAt)}
-              </time>
-              {article.author ? (
-                <>
-                  <span aria-hidden="true">/</span>
-                  <span>{article.author}</span>
-                </>
-              ) : null}
+              <span>{article.language === "kn" ? "ಕನ್ನಡ" : "English"}</span>
             </div>
 
             {/* Tags */}

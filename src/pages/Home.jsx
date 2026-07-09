@@ -85,7 +85,6 @@ export default function Home() {
           (status.latest_updated_at !== lastStatus.latestUpdatedAt ||
             status.breaking_count !== lastStatus.breakingCount)
         ) {
-          console.log("Live news status updated, re-fetching news...", status);
           loadNews();
         }
       } catch (err) {

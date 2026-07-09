@@ -17,6 +17,7 @@ execSync(`npm run build:${flavor}`, { stdio: 'inherit' });
 // outputs. Copy the selected flavor into dist before syncing native assets.
 const srcDist = path.resolve(__dirname, `../dist-${flavor}`);
 const capDist = path.resolve(__dirname, '../dist');
+const syncLock = path.resolve(__dirname, '../.capacitor-sync.lock');
 if (!fs.existsSync(srcDist)) {
   console.error(`Missing Vite output for ${flavor}: ${srcDist}`);
   process.exit(1);
@@ -48,19 +49,48 @@ function copyDir(src, dest) {
   }
 }
 
-rmDir(capDist);
-copyDir(srcDist, capDist);
-
-// 4. Run capacitor sync to copy assets and update plugins
-execSync('npx cap sync android', { stdio: 'inherit' });
-
-// 5. Move assets
-console.log(`Moving assets to ${destPublic}...`);
-rmDir(destPublic);
-if (fs.existsSync(srcPublic)) {
-  copyDir(srcPublic, destPublic);
-  console.log('Cleaning up main assets...');
-  rmDir(srcPublic);
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-console.log(`Successfully synced flavor ${flavor}!`);
+function acquireSyncLock() {
+  const startedAt = Date.now();
+  while (true) {
+    try {
+      fs.mkdirSync(syncLock);
+      fs.writeFileSync(path.join(syncLock, 'owner'), `${process.pid}:${flavor}`);
+      return;
+    } catch {
+      if (Date.now() - startedAt > 120000) {
+        throw new Error(`Timed out waiting for Capacitor sync lock: ${syncLock}`);
+      }
+      sleep(250);
+    }
+  }
+}
+
+function releaseSyncLock() {
+  rmDir(syncLock);
+}
+
+acquireSyncLock();
+try {
+  rmDir(capDist);
+  copyDir(srcDist, capDist);
+
+  // 4. Run capacitor sync to copy assets and update plugins
+  execSync('npx cap sync android', { stdio: 'inherit' });
+
+  // 5. Move assets
+  console.log(`Moving assets to ${destPublic}...`);
+  rmDir(destPublic);
+  if (fs.existsSync(srcPublic)) {
+    copyDir(srcPublic, destPublic);
+    console.log('Cleaning up main assets...');
+    rmDir(srcPublic);
+  }
+
+  console.log(`Successfully synced flavor ${flavor}!`);
+} finally {
+  releaseSyncLock();
+}

@@ -9,13 +9,18 @@ import { getReaderLanguage } from "../constants";
 
 const BASE = (import.meta.env.VITE_NEWS_API_BASE_URL || "").replace(/\/$/, "");
 const ADMIN_SESSION_KEY = "samaya_admin_session";
-const HOMEPAGE_CACHE_KEY = "samaya_homepage_cache_v1";
-const LATEST_CACHE_KEY = "samaya_latest_cache_v1";
+const HOMEPAGE_CACHE_KEY = "samaya_homepage_cache_v2";
+const LATEST_CACHE_KEY = "samaya_latest_cache_v2";
+const NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function languageCacheKey(key) {
+  return `${key}:${getReaderLanguage()}`;
+}
 
 function readNewsCache(key) {
   try {
     const value = JSON.parse(window.localStorage.getItem(key) || "null");
-    return value?.savedAt && Date.now() - value.savedAt < 24 * 60 * 60 * 1000 ? value.data : null;
+    return value?.savedAt && Date.now() - value.savedAt < NEWS_CACHE_TTL_MS ? value.data : null;
   } catch {
     return null;
   }
@@ -27,8 +32,8 @@ function writeNewsCache(key, data) {
   } catch { /* storage is optional */ }
 }
 
-export const getCachedHomepage = () => readNewsCache(HOMEPAGE_CACHE_KEY);
-export const getCachedLatestNews = () => readNewsCache(LATEST_CACHE_KEY);
+export const getCachedHomepage = () => readNewsCache(languageCacheKey(HOMEPAGE_CACHE_KEY));
+export const getCachedLatestNews = () => readNewsCache(languageCacheKey(LATEST_CACHE_KEY));
 
 function getAdminSession() {
   try {
@@ -111,6 +116,7 @@ async function apiFetch(path, options = {}) {
     res = await fetch(`${BASE}${path}`, {
       ...options,
       headers,
+      cache: "no-store",
       signal: options.signal || controller.signal,
     });
   } catch (error) {
@@ -158,7 +164,7 @@ export async function getHomepage() {
     breaking: (data.breaking || []).map(adapt),
     latest:   (data.latest   || []).map(adapt),
   };
-  writeNewsCache(HOMEPAGE_CACHE_KEY, adapted);
+  writeNewsCache(languageCacheKey(HOMEPAGE_CACHE_KEY), adapted);
   return adapted;
 }
 
@@ -166,7 +172,7 @@ export async function getLatestNews() {
   const language = getReaderLanguage();
   const data = await apiFetch(`/api/v1/news/?page=1&page_size=40&language=${language}`);
   const adapted = (data.items || []).map(adapt);
-  writeNewsCache(LATEST_CACHE_KEY, adapted);
+  writeNewsCache(languageCacheKey(LATEST_CACHE_KEY), adapted);
   return adapted;
 }
 

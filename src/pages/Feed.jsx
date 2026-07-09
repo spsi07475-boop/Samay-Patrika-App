@@ -5,7 +5,6 @@ import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import ShareButton from "../components/ShareButton";
 import { APP_NAME, getReaderLanguage } from "../constants";
-import { formatDate } from "../lib/formatDate";
 import { getCachedLatestNews, getLatestNews, getLiveStatus } from "../services/newsApi";
 
 export default function Feed() {
@@ -62,7 +61,6 @@ export default function Feed() {
           (status.latest_updated_at !== lastStatus.latestUpdatedAt ||
             status.breaking_count !== lastStatus.breakingCount)
         ) {
-          console.log("Live feed status updated, re-fetching feed...", status);
           loadFeed();
         }
       } catch (err) {
@@ -153,7 +151,7 @@ export default function Feed() {
       onKeyDown={handleKeyDown}
       className="h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain snap-y snap-mandatory bg-patrika-paper text-patrika-ink outline-none dark:bg-patrika-dark dark:text-white md:h-[calc(100dvh-4rem)]"
     >
-      {displayArticles.length < 40 ? <div className="sticky top-0 z-20 border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs font-semibold text-amber-900">Only {displayArticles.length} stories are currently available in this language. More stories will appear after the next source refresh.</div> : null}
+      {displayArticles.length < 40 ? <div className="sticky top-0 z-20 border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs font-semibold text-amber-900">Only {displayArticles.length} stories are currently available in this language. More stories will appear after the next refresh.</div> : null}
       {displayArticles.map((article, index) => (
         <section
           key={article.id}
@@ -199,7 +197,7 @@ export default function Feed() {
 
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase text-white/70">
-                {article.sourceName || "Unknown source"} / {article.language === "kn" ? "ಕನ್ನಡ" : "English"} / Published {formatDate(article.publishedAt)}
+                {article.language === "kn" ? "ಕನ್ನಡ" : "English"}
               </p>
               <h1 className="font-editorial text-4xl font-black leading-tight [overflow-wrap:anywhere]">
                 {article.title}
