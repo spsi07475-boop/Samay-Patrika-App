@@ -20,7 +20,12 @@ body {
   min-width: 320px;
   min-height: 100dvh;
   margin: 0;
+  overflow-x: hidden;
   background: #faf9f8;
+}
+
+#root {
+  overflow-x: hidden;
 }
 
 #root > div {

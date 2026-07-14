@@ -9,7 +9,7 @@ export default function NewsCard({ article, featured = false }) {
 
   return (
     <article
-      className={`group overflow-hidden border border-patrika-line bg-white transition hover:border-patrika-marigold hover:shadow-lift dark:border-white/10 dark:bg-patrika-dark-surface dark:hover:border-white/30 ${
+      className={`group min-w-0 overflow-hidden border border-patrika-line bg-white transition hover:border-patrika-marigold hover:shadow-lift dark:border-white/10 dark:bg-patrika-dark-surface dark:hover:border-white/30 ${
         featured ? "lg:grid lg:grid-cols-[1.05fr_0.95fr]" : ""
       }`}
     >
@@ -28,17 +28,17 @@ export default function NewsCard({ article, featured = false }) {
               className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
             />
           ) : (
-            <div className="flex h-full items-center justify-center bg-patrika-navy px-8 text-center font-editorial text-4xl font-bold text-white">
+            <div className="flex h-full items-center justify-center bg-patrika-navy px-8 text-center font-editorial text-3xl font-bold text-white sm:text-4xl">
               {APP_NAME}
             </div>
           )}
-          <span className="absolute left-4 top-4 rounded-full bg-patrika-marigold px-3 py-1 text-xs font-extrabold uppercase text-white shadow-sm">
+          <span className="absolute left-4 top-4 max-w-[calc(100%-2rem)] truncate rounded-full bg-patrika-marigold px-3 py-1 text-xs font-extrabold uppercase text-white shadow-sm">
             {article.category}
           </span>
         </div>
       </Link>
 
-      <div className="flex h-full flex-col p-5 sm:p-6">
+      <div className="flex h-full min-w-0 flex-col p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-patrika-muted dark:text-white/60">
           <span>{article.language === "kn" ? "ಕನ್ನಡ" : "English"}</span>
           {article.readTime ? (
@@ -52,7 +52,7 @@ export default function NewsCard({ article, featured = false }) {
           ) : null}
         </div>
 
-        <Link to={`/article/${encodeURIComponent(article.id)}`} state={{ article }} className="mt-3 block">
+        <Link to={`/article/${encodeURIComponent(article.id)}`} state={{ article }} className="mt-3 block min-w-0">
           <h2 className="font-editorial text-2xl font-bold leading-tight text-patrika-ink transition [overflow-wrap:anywhere] group-hover:text-patrika-marigold dark:text-white sm:text-3xl">
             {article.title}
           </h2>

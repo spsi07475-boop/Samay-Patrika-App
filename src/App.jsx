@@ -37,7 +37,7 @@ export default function App() {
         onDismiss={dismissNotification}
         onOpen={openNotification}
       />
-      <main className={showAppShell ? "pb-20 md:pb-4" : ""}>
+      <main className={showAppShell ? "pb-20 lg:pb-4" : ""}>
         {isAdminMode ? (
           <Routes>
             <Route

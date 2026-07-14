@@ -26,19 +26,19 @@ export default function AppHeader({ theme, onToggleTheme }) {
 
   return (
     <header className="sticky top-0 z-30 border-b border-patrika-line bg-patrika-paper/95 backdrop-blur dark:border-white/10 dark:bg-patrika-dark/95">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <NavLink to="/home" className="flex items-center" aria-label={`${APP_NAME} home`}>
-          <img src="/icons/logo.png" alt={APP_NAME} className="h-9 w-auto max-w-[13rem] object-contain" />
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+        <NavLink to="/home" className="flex min-w-0 items-center" aria-label={`${APP_NAME} home`}>
+          <img src="/icons/logo.png" alt={APP_NAME} className="h-9 w-auto max-w-[10rem] object-contain sm:max-w-[13rem]" />
         </NavLink>
 
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Primary">
+        <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 lg:flex" aria-label="Primary">
           {DESKTOP_NAV.map(({ to, label, icon: Icon }) => (
             <NavLink
               key={to}
               to={to}
               end={to === "/home"}
               className={({ isActive }) =>
-                `inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                `inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition ${
                   isActive
                     ? "bg-white text-patrika-marigold shadow-sm dark:bg-white/10 dark:text-white"
                     : "text-patrika-muted hover:bg-white hover:text-patrika-ink dark:text-white/70 dark:hover:bg-white/10 dark:hover:text-white"

@@ -6,29 +6,24 @@ import ErrorState from "../components/ErrorState";
 import SkeletonLoader from "../components/SkeletonLoader";
 import NewsCard from "../components/NewsCard";
 import { APP_NAME, getReaderLanguage } from "../constants";
-import { getCachedHomepage, getHomepage, getLiveStatus } from "../services/newsApi";
+import { getCachedHomepage, getHomepage, getLiveStatus, getNewsPage } from "../services/newsApi";
 
-function getSliceWithWrap(arr, start, count) {
-  if (!arr || arr.length === 0) return [];
-  const result = [];
-  for (let i = 0; i < count; i++) {
-    result.push(arr[(start + i) % arr.length]);
-  }
+const PAGE_SIZE = 40;
+
+function mergeUnique(...lists) {
   const seen = new Set();
-  return result.filter(item => {
-    if (seen.has(item.id)) return false;
-    seen.add(item.id);
+  return lists.flat().filter((item) => {
+    if (!item) return false;
+    const key = item.id || item.slug || item.title;
+    if (seen.has(key)) return false;
+    seen.add(key);
     return true;
   });
 }
 
-function shuffleArray(array) {
-  const arr = [...array];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+function isSameArticle(a, b) {
+  if (!a || !b) return false;
+  return a.id === b.id || (a.slug && a.slug === b.slug);
 }
 
 export default function Home() {
@@ -36,26 +31,36 @@ export default function Home() {
   const navigate = useNavigate();
   const [rawBreaking, setRawBreaking] = useState(cachedHomepage?.breaking || []);
   const [rawLatest, setRawLatest] = useState(cachedHomepage?.latest || []);
-  const [refreshCount, setRefreshCount] = useState(0);
   const [loading, setLoading] = useState(!cachedHomepage);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState("");
+  const [nextPage, setNextPage] = useState(2);
+  const [hasMore, setHasMore] = useState(false);
   const [lastStatus, setLastStatus] = useState({ latestUpdatedAt: null, breakingCount: 0 });
 
   const loadNews = useCallback(async ({ refresh = false } = {}) => {
     if (refresh) {
       setRefreshing(true);
-      setRefreshCount((prev) => prev + 1);
     } else if (!getCachedHomepage()) {
       setLoading(true);
-      setRefreshCount(0);
     }
     setError("");
 
     try {
-      const [data, status] = await Promise.all([getHomepage(), getLiveStatus()]);
-      setRawBreaking(data.breaking || []);
-      setRawLatest(data.latest || []);
+      const [pageResult, homepageData, status] = await Promise.all([
+        getNewsPage(1, PAGE_SIZE).catch((err) => ({ error: err })),
+        getHomepage().catch(() => null),
+        getLiveStatus().catch(() => null),
+      ]);
+      if (pageResult?.error && !homepageData) {
+        throw pageResult.error;
+      }
+      const latestItems = pageResult?.error ? (homepageData?.latest || []) : (pageResult.items || []);
+      setRawBreaking(homepageData?.breaking || latestItems.filter((item) => item.isBreaking));
+      setRawLatest(latestItems);
+      setNextPage(pageResult?.error ? 2 : (pageResult.page || 1) + 1);
+      setHasMore(pageResult?.error ? false : (pageResult.page || 1) * (pageResult.pageSize || PAGE_SIZE) < (pageResult.total || 0));
       if (status) {
         setLastStatus({
           latestUpdatedAt: status.latest_updated_at || null,
@@ -69,6 +74,22 @@ export default function Home() {
       setRefreshing(false);
     }
   }, []);
+
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    setError("");
+    try {
+      const pageData = await getNewsPage(nextPage, PAGE_SIZE);
+      setRawLatest((prev) => mergeUnique(prev, pageData.items || []));
+      setNextPage((pageData.page || nextPage) + 1);
+      setHasMore((pageData.page || nextPage) * (pageData.pageSize || PAGE_SIZE) < (pageData.total || 0));
+    } catch (err) {
+      setError(err.message || "Unable to load more news.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [hasMore, loadingMore, nextPage]);
 
   useEffect(() => {
     document.title = `${APP_NAME} | Latest News`;
@@ -95,37 +116,13 @@ export default function Home() {
     return () => clearInterval(interval);
   }, [lastStatus, loadNews]);
 
-  const displayBreaking = rawBreaking;
-  const displayLatest = rawLatest;
-
-  let breaking = [];
-  let latest = [];
-
-  if (displayBreaking.length > 0 || displayLatest.length > 0) {
-    if (refreshCount >= 6) {
-      // Mixed format with already shown news
-      breaking = shuffleArray(displayBreaking).slice(0, 1);
-      latest = shuffleArray(displayLatest).slice(0, 3);
-    } else {
-      // Partition slices: new news shows up
-      breaking = getSliceWithWrap(displayBreaking, refreshCount, 1);
-      latest = getSliceWithWrap(displayLatest, refreshCount * 3, 3);
-    }
-  }
-
-  const allArticles = [...breaking, ...latest];
-  
-  // The first breaking article can be shown in the banner.
-  // The rest are listed normally.
-  const latestBreaking = breaking[0];
-  
-  // We want to avoid listing the same article twice on the page
-  const filteredLatest = latest.filter(
-    (art) => !latestBreaking || art.id !== latestBreaking.id
+  const latestBreaking = rawBreaking[0] || rawLatest.find((article) => article.isBreaking);
+  const breaking = latestBreaking ? [latestBreaking] : [];
+  const displayArticles = mergeUnique(
+    rawBreaking.filter((article) => !isSameArticle(article, latestBreaking)),
+    rawLatest.filter((article) => !isSameArticle(article, latestBreaking))
   );
-  
-  const restBreaking = breaking.slice(1);
-  const displayArticles = [...restBreaking, ...filteredLatest];
+  const allArticles = mergeUnique(breaking, displayArticles);
   
   const featured = displayArticles[0];
   const rest = displayArticles.slice(1);
@@ -136,12 +133,12 @@ export default function Home() {
       {latestBreaking && (
         <div 
           onClick={() => navigate(`/article/${latestBreaking.slug || latestBreaking.id}`)}
-          className="mb-6 flex cursor-pointer items-center gap-3 bg-patrika-marigold px-4 py-3 text-white shadow-md transition hover:bg-patrika-navy"
+          className="mb-6 flex cursor-pointer flex-wrap items-center gap-3 bg-patrika-marigold px-4 py-3 text-white shadow-md transition hover:bg-patrika-navy"
         >
-          <span className="rounded bg-white px-2.5 py-1 text-[10px] font-black uppercase text-patrika-marigold tracking-wider">
+          <span className="shrink-0 rounded bg-white px-2.5 py-1 text-[10px] font-black uppercase text-patrika-marigold tracking-wider">
             Breaking
           </span>
-          <span className="flex-1 text-sm font-bold truncate">
+          <span className="min-w-0 flex-1 truncate text-sm font-bold">
             {latestBreaking.title}
           </span>
           <span className="text-xs font-black shrink-0">READ NOW &rarr;</span>
@@ -190,7 +187,7 @@ export default function Home() {
 
           {/* Breaking news badge row */}
           {breaking.length > 0 ? (
-            <div className="mb-2 flex items-center gap-2">
+            <div className="mb-2 flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-patrika-marigold px-3 py-1 text-xs font-bold uppercase text-white">
                 Live Coverage
               </span>
@@ -206,6 +203,18 @@ export default function Home() {
               <NewsCard key={article.id} article={article} />
             ))}
           </div>
+          {hasMore ? (
+            <div className="flex justify-center pt-2">
+              <button
+                type="button"
+                onClick={loadMore}
+                disabled={loadingMore}
+                className="inline-flex items-center justify-center rounded-md border border-patrika-line bg-white px-5 py-3 text-sm font-bold text-patrika-navy transition hover:border-patrika-marigold hover:text-patrika-marigold disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-white"
+              >
+                {loadingMore ? "Loading..." : "Load more"}
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

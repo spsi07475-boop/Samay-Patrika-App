@@ -7,11 +7,24 @@
 
 import { getReaderLanguage } from "../constants";
 
-const BASE = (import.meta.env.VITE_NEWS_API_BASE_URL || "").replace(/\/$/, "");
+const DEFAULT_API_BASE = "https://ai-news-pipeline.onrender.com";
+const BASE = (import.meta.env.VITE_NEWS_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
 const ADMIN_SESSION_KEY = "samaya_admin_session";
 const HOMEPAGE_CACHE_KEY = "samaya_homepage_cache_v2";
 const LATEST_CACHE_KEY = "samaya_latest_cache_v2";
 const NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
+
+class ApiClientError extends Error {
+  constructor(message, { status = 0 } = {}) {
+    super(message);
+    this.name = "ApiClientError";
+    this.status = status;
+  }
+}
+
+function delay(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 function languageCacheKey(key) {
   return `${key}:${getReaderLanguage()}`;
@@ -92,15 +105,26 @@ function adapt(a) {
 // ── Core fetch helper ───────────────────────────────────────────────────────
 async function apiFetch(path, options = {}) {
   if (!BASE) {
-    throw new Error("The news server address is not configured.");
+    throw new ApiClientError("The news server address is not configured.");
   }
+
+  const {
+    timeoutMs = 15000,
+    timeoutMessage = "The news server took too long to respond. Please try again.",
+    networkMessage = "Unable to connect to the news server. Check your connection and try again.",
+    errorFallback = "Unable to load stories.",
+    retries = 0,
+    retryDelayMs = 600,
+    signal,
+    ...fetchOptions
+  } = options;
   
   const headers = {
     Accept: "application/json",
-    ...options.headers,
+    ...fetchOptions.headers,
   };
   
-  if (options.body && !(options.body instanceof FormData)) {
+  if (fetchOptions.body && !(fetchOptions.body instanceof FormData)) {
     headers["Content-Type"] = "application/json";
   }
   
@@ -109,23 +133,35 @@ async function apiFetch(path, options = {}) {
     headers.Authorization = `Bearer ${session.access_token}`;
   }
   
-  const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 15000);
   let res;
-  try {
-    res = await fetch(`${BASE}${path}`, {
-      ...options,
-      headers,
-      cache: "no-store",
-      signal: options.signal || controller.signal,
-    });
-  } catch (error) {
-    if (error?.name === "AbortError") {
-      throw new Error("The news server took too long to respond. Please try again.");
+  for (let attempt = 0; attempt <= retries; attempt += 1) {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+    const abortFromCaller = () => controller.abort();
+    signal?.addEventListener?.("abort", abortFromCaller, { once: true });
+
+    try {
+      res = await fetch(`${BASE}${path}`, {
+        ...fetchOptions,
+        headers,
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      break;
+    } catch (error) {
+      const canRetry = attempt < retries;
+      if (canRetry) {
+        await delay(retryDelayMs * (attempt + 1));
+        continue;
+      }
+      if (error?.name === "AbortError") {
+        throw new ApiClientError(timeoutMessage);
+      }
+      throw new ApiClientError(networkMessage);
+    } finally {
+      window.clearTimeout(timeoutId);
+      signal?.removeEventListener?.("abort", abortFromCaller);
     }
-    throw new Error("Unable to connect to the news server. Check your connection and try again.");
-  } finally {
-    window.clearTimeout(timeoutId);
   }
   
   if (!res.ok) {
@@ -135,7 +171,7 @@ async function apiFetch(path, options = {}) {
     const errText = await res.text().catch(() => "");
     let message = errText;
     try { message = JSON.parse(errText)?.detail || errText; } catch { /* plain-text response */ }
-    throw new Error(message || `Unable to load stories (${res.status}).`);
+    throw new ApiClientError(message || `${errorFallback} (${res.status}).`, { status: res.status });
   }
   
   if (res.status === 204) return null;
@@ -143,12 +179,25 @@ async function apiFetch(path, options = {}) {
 }
 
 export async function loginAdmin(username, password) {
-  const data = await apiFetch("/api/v1/admin/auth/login", {
-    method: "POST",
-    body: JSON.stringify({ username, password }),
-  });
-  setAdminSession(data);
-  return data;
+  try {
+    const data = await apiFetch("/api/v1/admin/auth/login", {
+      method: "POST",
+      body: JSON.stringify({ username, password }),
+      timeoutMs: 10000,
+      timeoutMessage: "Admin sign in took too long. Please try again.",
+      networkMessage: "Unable to reach the admin server. Check your connection and try again.",
+      errorFallback: "Unable to sign in.",
+      retries: 1,
+      retryDelayMs: 500,
+    });
+    setAdminSession(data);
+    return data;
+  } catch (error) {
+    if (error?.status === 401) {
+      throw new Error("Invalid email or password");
+    }
+    throw new Error(error?.message || "Unable to sign in.");
+  }
 }
 
 // ── Public News Endpoints ──────────────────────────────────────────────────
@@ -168,12 +217,21 @@ export async function getHomepage() {
   return adapted;
 }
 
-export async function getLatestNews() {
+export async function getNewsPage(page = 1, pageSize = 40) {
   const language = getReaderLanguage();
-  const data = await apiFetch(`/api/v1/news/?page=1&page_size=40&language=${language}`);
-  const adapted = (data.items || []).map(adapt);
-  writeNewsCache(languageCacheKey(LATEST_CACHE_KEY), adapted);
-  return adapted;
+  const data = await apiFetch(`/api/v1/news/?page=${page}&page_size=${pageSize}&language=${language}`);
+  return {
+    page: data.page || page,
+    pageSize: data.page_size || pageSize,
+    total: data.total || 0,
+    items: (data.items || []).map(adapt),
+  };
+}
+
+export async function getLatestNews() {
+  const data = await getNewsPage(1, 40);
+  writeNewsCache(languageCacheKey(LATEST_CACHE_KEY), data.items);
+  return data.items;
 }
 
 export async function getNewsByCategory(category) {
