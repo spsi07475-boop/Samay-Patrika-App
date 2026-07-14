@@ -30,7 +30,7 @@ export default function NewsCard({ article, featured = false }) {
                 event.currentTarget.src = "/icons/logo.png";
                 event.currentTarget.alt = APP_NAME;
               }}
-              className="h-full w-full object-contain p-1 transition duration-300 group-hover:scale-[1.02]"
+              className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.02]"
             />
           ) : (
             <div className="flex h-full items-center justify-center bg-patrika-navy px-8 text-center font-editorial text-3xl font-bold text-white sm:text-4xl">

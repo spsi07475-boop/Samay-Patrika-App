@@ -98,7 +98,7 @@ export default function ArticleDetail() {
                 event.currentTarget.src = "/icons/logo.png";
                 event.currentTarget.alt = APP_NAME;
               }}
-              className="h-72 w-full bg-patrika-muted-surface object-contain p-1 dark:bg-white/10 sm:h-96"
+              className="h-72 w-full bg-patrika-muted-surface object-cover object-center dark:bg-white/10 sm:h-96"
             />
           ) : (
             <div className="grid h-72 place-items-center bg-patrika-navy px-8 text-center font-editorial text-5xl font-bold text-white">

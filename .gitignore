@@ -6,6 +6,8 @@ release/*
 !release/
 !release/SamayaPatrika-v*-release.apk
 !release/SamayaPatrika-v*-release.apk.sha256
+!release/SamayaPatrika-User-v*-debug.apk
+!release/SamayaPatrika-User-v*-debug.apk.sha256
 !release/SamayaPatrika-Admin-v*-debug.apk
 !release/SamayaPatrika-Admin-v*-debug.apk.sha256
 .env
@@ -26,6 +28,8 @@ android/app/src/admin/assets/public/
 *.aab
 !release/SamayaPatrika-v*-release.apk
 !release/SamayaPatrika-v*-release.apk.sha256
+!release/SamayaPatrika-User-v*-debug.apk
+!release/SamayaPatrika-User-v*-debug.apk.sha256
 !release/SamayaPatrika-Admin-v*-debug.apk
 !release/SamayaPatrika-Admin-v*-debug.apk.sha256
 *.log

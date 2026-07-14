@@ -169,7 +169,7 @@ export default function Feed() {
                 event.currentTarget.src = "/icons/logo.png";
                 event.currentTarget.alt = APP_NAME;
               }}
-              className="absolute inset-0 h-full w-full object-contain"
+              className="absolute inset-0 h-full w-full object-cover object-center"
             />
           ) : (
             <div className="absolute inset-0 bg-gradient-to-br from-patrika-navy via-patrika-dark-surface to-patrika-marigold" />
