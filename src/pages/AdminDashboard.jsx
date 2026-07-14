@@ -51,9 +51,10 @@ export default function AdminDashboard() {
       const data = await getAdminArticles(currentPage, 40);
       setArticles(data.items || []);
       setTotalArticles(data.total || 0);
+      if (data.warning) setError(data.warning);
     } catch (err) {
       console.error("Failed to load articles:", err);
-      setError("Failed to load articles list.");
+      setError(err.message || "Failed to load articles list.");
     }
   }, [currentPage]);
 

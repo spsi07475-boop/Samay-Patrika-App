@@ -278,11 +278,30 @@ export async function getAdminDashboard() {
 }
 
 export async function getAdminArticles(page = 1, pageSize = 100) {
-  const data = await apiFetch(`/api/v1/admin/articles?page=${page}&page_size=${pageSize}`);
-  return {
-    total: data.total || 0,
-    items: (data.items || []).map(adapt),
-  };
+  try {
+    const data = await apiFetch(`/api/v1/admin/articles?page=${page}&page_size=${pageSize}`, {
+      timeoutMs: 30000,
+      timeoutMessage: "Admin articles are taking too long to load. Please try again.",
+      networkMessage: "Unable to reach the admin server. Check your connection and try again.",
+      errorFallback: "Unable to load admin articles.",
+    });
+    return {
+      total: data.total || 0,
+      items: (data.items || []).map(adapt),
+      warning: data.warning || "",
+    };
+  } catch (error) {
+    const homepage = await getHomepage();
+    const fallbackItems = [...(homepage.breaking || []), ...(homepage.latest || [])];
+    if (fallbackItems.length) {
+      return {
+        total: fallbackItems.length,
+        items: fallbackItems,
+        warning: "Showing cached published articles because the admin article database is temporarily unavailable.",
+      };
+    }
+    throw error;
+  }
 }
 
 export async function getNewsArchives() {
