@@ -2,7 +2,10 @@ node_modules/
 dist/
 dist-user/
 dist-admin/
-release/
+release/*
+!release/
+!release/SamayaPatrika-v*-release.apk
+!release/SamayaPatrika-v*-release.apk.sha256
 .env
 .env.*
 !.env.example
@@ -19,5 +22,7 @@ android/app/src/admin/assets/public/
 
 *.apk
 *.aab
+!release/SamayaPatrika-v*-release.apk
+!release/SamayaPatrika-v*-release.apk.sha256
 *.log
 .idea/
