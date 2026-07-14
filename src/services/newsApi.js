@@ -208,7 +208,10 @@ export async function getLiveStatus() {
 
 export async function getHomepage() {
   const language = getReaderLanguage();
-  const data = await apiFetch(`/api/v1/news/homepage?language=${language}`);
+  const data = await apiFetch(`/api/v1/news/homepage?language=${language}`, {
+    timeoutMs: 30000,
+    timeoutMessage: "The news server is still preparing the latest stories. Please try again.",
+  });
   const adapted = {
     breaking: (data.breaking || []).map(adapt),
     latest:   (data.latest   || []).map(adapt),
@@ -219,7 +222,10 @@ export async function getHomepage() {
 
 export async function getNewsPage(page = 1, pageSize = 40) {
   const language = getReaderLanguage();
-  const data = await apiFetch(`/api/v1/news/?page=${page}&page_size=${pageSize}&language=${language}`);
+  const data = await apiFetch(`/api/v1/news/?page=${page}&page_size=${pageSize}&language=${language}`, {
+    timeoutMs: 30000,
+    timeoutMessage: "The news server is still preparing the latest stories. Please try again.",
+  });
   return {
     page: data.page || page,
     pageSize: data.page_size || pageSize,

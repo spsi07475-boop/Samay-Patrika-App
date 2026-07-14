@@ -48,27 +48,41 @@ export default function Home() {
     setError("");
 
     try {
-      const [pageResult, homepageData, status] = await Promise.all([
-        getNewsPage(1, PAGE_SIZE).catch((err) => ({ error: err })),
-        getHomepage().catch(() => null),
+      const [homepageData, status] = await Promise.all([
+        getHomepage(),
         getLiveStatus().catch(() => null),
       ]);
-      if (pageResult?.error && !homepageData) {
-        throw pageResult.error;
-      }
-      const latestItems = pageResult?.error ? (homepageData?.latest || []) : (pageResult.items || []);
-      setRawBreaking(homepageData?.breaking || latestItems.filter((item) => item.isBreaking));
-      setRawLatest(latestItems);
-      setNextPage(pageResult?.error ? 2 : (pageResult.page || 1) + 1);
-      setHasMore(pageResult?.error ? false : (pageResult.page || 1) * (pageResult.pageSize || PAGE_SIZE) < (pageResult.total || 0));
+      const homepageLatest = homepageData?.latest || [];
+      setRawBreaking(homepageData?.breaking || homepageLatest.filter((item) => item.isBreaking));
+      setRawLatest(homepageLatest);
+      setNextPage(2);
+      setHasMore(false);
+
       if (status) {
         setLastStatus({
           latestUpdatedAt: status.latest_updated_at || null,
           breakingCount: status.breaking_count || 0,
         });
       }
+
+      try {
+        const pageData = await getNewsPage(1, PAGE_SIZE);
+        setRawLatest(mergeUnique(homepageLatest, pageData.items || []));
+        setNextPage((pageData.page || 1) + 1);
+        setHasMore((pageData.page || 1) * (pageData.pageSize || PAGE_SIZE) < (pageData.total || 0));
+      } catch {
+        setHasMore(false);
+      }
     } catch (err) {
-      setError(err.message || "Unable to load latest news.");
+      try {
+        const pageData = await getNewsPage(1, PAGE_SIZE);
+        setRawBreaking(pageData.items.filter((item) => item.isBreaking));
+        setRawLatest(pageData.items || []);
+        setNextPage((pageData.page || 1) + 1);
+        setHasMore((pageData.page || 1) * (pageData.pageSize || PAGE_SIZE) < (pageData.total || 0));
+      } catch (fallbackErr) {
+        setError(fallbackErr.message || err.message || "Unable to load latest news.");
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
