@@ -25,7 +25,7 @@ export default function AppHeader({ theme, onToggleTheme }) {
       ];
 
   return (
-    <header className="sticky top-0 z-30 border-b border-patrika-line bg-patrika-paper/95 backdrop-blur dark:border-white/10 dark:bg-patrika-dark/95">
+    <header className="sticky top-0 z-30 border-b border-patrika-line bg-patrika-paper/95 pt-[env(safe-area-inset-top)] backdrop-blur dark:border-white/10 dark:bg-patrika-dark/95">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         <NavLink to="/home" className="flex min-w-0 items-center" aria-label={`${APP_NAME} home`}>
           <img src="/icons/logo.png" alt={APP_NAME} className="h-9 w-auto max-w-[10rem] object-contain sm:max-w-[13rem]" />

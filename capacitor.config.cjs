@@ -21,6 +21,7 @@ const config = {
       showSpinner: false,
     },
     StatusBar: {
+      overlaysWebView: false,
       style: "DARK",
       backgroundColor: "#132238",
     },

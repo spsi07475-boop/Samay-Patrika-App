@@ -10,8 +10,8 @@ import { getReaderLanguage } from "../constants";
 const DEFAULT_API_BASE = "https://ai-news-pipeline.onrender.com";
 const BASE = (import.meta.env.VITE_NEWS_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
 const ADMIN_SESSION_KEY = "samaya_admin_session";
-const HOMEPAGE_CACHE_KEY = "samaya_homepage_cache_v2";
-const LATEST_CACHE_KEY = "samaya_latest_cache_v2";
+const HOMEPAGE_CACHE_KEY = "samaya_homepage_cache_v3";
+const LATEST_CACHE_KEY = "samaya_latest_cache_v3";
 const NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
 
 class ApiClientError extends Error {

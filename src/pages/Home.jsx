@@ -53,10 +53,12 @@ export default function Home() {
         getLiveStatus().catch(() => null),
       ]);
       const homepageLatest = homepageData?.latest || [];
-      setRawBreaking(homepageData?.breaking || homepageLatest.filter((item) => item.isBreaking));
+      const homepageBreaking = homepageData?.breaking || homepageLatest.filter((item) => item.isBreaking);
+      setRawBreaking(homepageBreaking);
       setRawLatest(homepageLatest);
       setNextPage(2);
-      setHasMore(false);
+      setHasMore(mergeUnique(homepageBreaking, homepageLatest).length >= 20);
+      setLoading(false);
 
       if (status) {
         setLastStatus({
@@ -71,7 +73,7 @@ export default function Home() {
         setNextPage((pageData.page || 1) + 1);
         setHasMore((pageData.page || 1) * (pageData.pageSize || PAGE_SIZE) < (pageData.total || 0));
       } catch {
-        setHasMore(false);
+        setHasMore(mergeUnique(homepageBreaking, homepageLatest).length >= 20);
       }
     } catch (err) {
       try {
