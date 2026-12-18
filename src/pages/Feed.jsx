@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import BookmarkButton from "../components/BookmarkButton";
 import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
-import ShareButton from "../components/ShareButton";
 import { APP_NAME, getReaderLanguage } from "../constants";
 import { getCachedLatestNews, getLatestNews, getLiveStatus } from "../services/newsApi";
 
@@ -225,7 +224,6 @@ export default function Feed() {
             <div className="flex items-center justify-end gap-3 border-t border-white/15 pt-4">
               <div className="flex items-center gap-2">
                 <BookmarkButton article={article} />
-                <ShareButton article={article} />
               </div>
             </div>
 
