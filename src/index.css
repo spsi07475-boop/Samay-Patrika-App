@@ -16,6 +16,11 @@
   color-scheme: dark;
 }
 
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   min-width: 320px;
   min-height: 100dvh;
@@ -32,7 +37,12 @@ body {
   background: #faf9f8;
 }
 
-.dark body {
+.dark html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
   background: #00112e;
 }
 
@@ -86,5 +96,14 @@ body {
 
   .dark .editorial-muted {
     background: rgba(255, 255, 255, 0.05);
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 }

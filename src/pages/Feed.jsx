@@ -160,20 +160,20 @@ export default function Feed() {
           }}
           className="relative mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md snap-start flex-col justify-end overflow-hidden border-x border-patrika-line bg-white px-5 pb-28 pt-6 shadow-sm dark:border-white/10 dark:bg-patrika-dark md:min-h-[calc(100dvh-4rem)] md:pb-8"
         >
+          <div className="absolute inset-0 bg-gradient-to-br from-patrika-navy via-patrika-dark-surface to-patrika-marigold" />
           {article.imageUrl ? (
             <img
               src={article.imageUrl}
               alt={`${article.title} image`}
+              decoding="async"
+              referrerPolicy="no-referrer"
               onError={(event) => {
                 event.currentTarget.onerror = null;
-                event.currentTarget.src = "/icons/logo.png";
-                event.currentTarget.alt = APP_NAME;
+                event.currentTarget.style.display = "none";
               }}
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
-          ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-patrika-navy via-patrika-dark-surface to-patrika-marigold" />
-          )}
+          ) : null}
           <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/35 to-black/90" />
 
           <div className="absolute right-4 top-4 z-10 flex items-center gap-2">
@@ -204,7 +204,7 @@ export default function Feed() {
               <p className="text-xs font-bold uppercase text-white/70">
                 {article.language === "kn" ? "ಕನ್ನಡ" : "English"}
               </p>
-              <h1 className="font-editorial text-4xl font-black leading-tight [overflow-wrap:anywhere]">
+              <h1 className="font-editorial text-2xl font-black leading-tight text-white [overflow-wrap:anywhere] sm:text-3xl">
                 {article.title}
               </h1>
               <p className="text-base font-medium leading-7 text-white/85 [overflow-wrap:anywhere]">

@@ -67,13 +67,15 @@ export default function Home() {
         });
       }
 
-      try {
-        const pageData = await getNewsPage(1, PAGE_SIZE);
-        setRawLatest(mergeUnique(homepageLatest, pageData.items || []));
-        setNextPage((pageData.page || 1) + 1);
-        setHasMore((pageData.page || 1) * (pageData.pageSize || PAGE_SIZE) < (pageData.total || 0));
-      } catch {
-        setHasMore(mergeUnique(homepageBreaking, homepageLatest).length >= 20);
+      if (!homepageLatest.length && !homepageBreaking.length) {
+        try {
+          const pageData = await getNewsPage(1, PAGE_SIZE);
+          setRawLatest(pageData.items || []);
+          setNextPage((pageData.page || 1) + 1);
+          setHasMore((pageData.page || 1) * (pageData.pageSize || PAGE_SIZE) < (pageData.total || 0));
+        } catch {
+          setHasMore(false);
+        }
       }
     } catch (err) {
       try {
@@ -147,17 +149,18 @@ export default function Home() {
   return (
     <div className="page-shell">
       {latestBreaking && (
-        <div 
-          onClick={() => navigate(`/article/${latestBreaking.slug || latestBreaking.id}`)}
-          className="mb-6 flex cursor-pointer flex-wrap items-center gap-3 bg-patrika-marigold px-4 py-3 text-white shadow-md transition hover:bg-patrika-navy"
+        <div
+          onClick={() => navigate(`/article/${encodeURIComponent(latestBreaking.slug || latestBreaking.id)}`, { state: { article: latestBreaking } })}
+          className="mb-6 flex cursor-pointer items-center gap-3 rounded-xl bg-patrika-marigold px-4 py-3 text-white shadow-md transition-all hover:bg-patrika-navy active:scale-[0.99]"
         >
-          <span className="shrink-0 rounded bg-white px-2.5 py-1 text-[10px] font-black uppercase text-patrika-marigold tracking-wider">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10px] font-black uppercase tracking-wider text-patrika-marigold">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-patrika-marigold" />
             Breaking
           </span>
           <span className="min-w-0 flex-1 truncate text-sm font-bold">
             {latestBreaking.title}
           </span>
-          <span className="text-xs font-black shrink-0">READ NOW &rarr;</span>
+          <span className="shrink-0 text-xs font-black">READ &rarr;</span>
         </div>
       )}
 
@@ -173,7 +176,7 @@ export default function Home() {
           type="button"
           onClick={() => loadNews({ refresh: true })}
           disabled={refreshing}
-          className="inline-flex items-center justify-center gap-2 rounded-md border border-patrika-line bg-white px-4 py-3 text-sm font-bold text-patrika-navy transition hover:border-patrika-marigold hover:text-patrika-marigold disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-white"
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-patrika-line bg-white px-4 py-2.5 text-sm font-bold text-patrika-navy shadow-sm transition hover:border-patrika-marigold hover:text-patrika-marigold active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-white"
         >
           <RefreshCw
             className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
@@ -225,7 +228,7 @@ export default function Home() {
                 type="button"
                 onClick={loadMore}
                 disabled={loadingMore}
-                className="inline-flex items-center justify-center rounded-md border border-patrika-line bg-white px-5 py-3 text-sm font-bold text-patrika-navy transition hover:border-patrika-marigold hover:text-patrika-marigold disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-white"
+                className="inline-flex items-center justify-center rounded-xl border border-patrika-line bg-white px-6 py-3 text-sm font-bold text-patrika-navy shadow-sm transition hover:border-patrika-marigold hover:text-patrika-marigold active:scale-95 disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-white"
               >
                 {loadingMore ? "Loading..." : "Load more"}
               </button>

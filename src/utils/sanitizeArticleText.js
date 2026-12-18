@@ -16,8 +16,11 @@ function decodeEntities(value) {
   return text;
 }
 
-function stripTags(value) {
-  const text = String(value || "").replace(DANGEROUS_BLOCK_PATTERN, " ");
+function stripTags(value, preserveParagraphs = false) {
+  let text = String(value || "").replace(DANGEROUS_BLOCK_PATTERN, " ");
+  if (preserveParagraphs) {
+    text = text.replace(/<\s*(?:br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, "\n\n");
+  }
   if (!TAG_PATTERN.test(text)) return text;
 
   if (typeof DOMParser === "undefined") {
@@ -31,17 +34,35 @@ function stripTags(value) {
   return doc.body?.textContent || "";
 }
 
-export function sanitizeArticleText(value, { maxLength = 0 } = {}) {
+export function sanitizeArticleText(value, { maxLength = 0, preserveParagraphs = false } = {}) {
   let text = decodeEntities(value);
-  text = stripTags(text);
+  text = stripTags(text, preserveParagraphs);
   text = decodeEntities(text);
-  text = text
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  text = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "");
+
+  if (preserveParagraphs) {
+    text = text
+      .replace(/\r\n?/g, "\n")
+      .replace(/[ \t\f\v]+/g, " ")
+      .replace(/ *\n */g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  } else {
+    text = text.replace(/\s+/g, " ").trim();
+  }
 
   if (maxLength > 0 && text.length > maxLength) {
     return `${text.slice(0, maxLength).trimEnd()}...`;
   }
   return text;
+}
+
+export function normalizeImageUrl(value) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("//")) return `https:${trimmed}`;
+  if (trimmed.startsWith("http://")) return `https://${trimmed.slice(7)}`;
+  if (trimmed.startsWith("https://")) return trimmed;
+  return "";
 }

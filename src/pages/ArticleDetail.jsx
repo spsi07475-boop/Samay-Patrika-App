@@ -25,6 +25,7 @@ export default function ArticleDetail() {
   const [article, setArticle] = useState(initialArticle);
   const [loading, setLoading] = useState(!initialArticle);
   const [error, setError] = useState("");
+  const [imageFailed, setImageFailed] = useState(false);
 
   const loadArticle = useCallback(async () => {
     setLoading(true);
@@ -52,17 +53,18 @@ export default function ArticleDetail() {
   }, [id, initialArticle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    document.title = article
-      ? `${article.title} | ${APP_NAME}`
+    setImageFailed(false);
+    setArticle(initialArticle);
+    document.title = initialArticle
+      ? `${initialArticle.title} | ${APP_NAME}`
       : `${APP_NAME} | Story`;
 
-    // If we already have full content, no need to fetch again
-    if (article?.content) {
+    if (initialArticle?.content) {
       setLoading(false);
       return;
     }
     loadArticle();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   return (
@@ -70,7 +72,7 @@ export default function ArticleDetail() {
       <button
         type="button"
         onClick={() => navigate(-1)}
-        className="mb-5 inline-flex items-center gap-2 rounded-md border border-patrika-line bg-white px-4 py-3 text-sm font-bold text-patrika-navy transition hover:border-patrika-marigold hover:text-patrika-marigold dark:border-white/15 dark:bg-white/10 dark:text-white"
+        className="mb-5 inline-flex items-center gap-2 rounded-xl border border-patrika-line bg-white px-4 py-2.5 text-sm font-bold text-patrika-navy shadow-sm transition hover:border-patrika-marigold hover:text-patrika-marigold active:scale-95 dark:border-white/15 dark:bg-white/10 dark:text-white"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Back
@@ -88,32 +90,28 @@ export default function ArticleDetail() {
       ) : null}
 
       {article ? (
-        <article className="overflow-hidden border border-patrika-line bg-white dark:border-white/10 dark:bg-patrika-dark-surface">
-          {article.imageUrl ? (
+        <article className="overflow-hidden rounded-2xl border border-patrika-line/80 bg-white shadow-sm dark:border-white/10 dark:bg-patrika-dark-surface">
+          {article.imageUrl && !imageFailed ? (
             <img
               src={article.imageUrl}
               alt={`${article.title} image`}
-              onError={(event) => {
-                event.currentTarget.onerror = null;
-                event.currentTarget.src = "/icons/logo.png";
-                event.currentTarget.alt = APP_NAME;
-              }}
-              className="h-72 w-full bg-patrika-muted-surface object-cover object-center dark:bg-white/10 sm:h-96"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onError={() => setImageFailed(true)}
+              className="h-64 w-full bg-patrika-muted-surface object-cover object-center dark:bg-white/10 sm:h-96"
             />
-          ) : (
-            <div className="grid h-72 place-items-center bg-patrika-navy px-8 text-center font-editorial text-5xl font-bold text-white">
-              {APP_NAME}
-            </div>
-          )}
+          ) : null}
 
           <div className="p-5 sm:p-8">
-            <p className="eyebrow">{article.category}</p>
-            {article.isBreaking && (
-              <span className="mt-2 inline-block rounded-full bg-patrika-marigold px-3 py-1 text-xs font-bold uppercase text-white">
-                Breaking News
-              </span>
-            )}
-            <h1 className="mt-3 font-editorial text-4xl font-bold leading-tight text-patrika-ink [overflow-wrap:anywhere] dark:text-white sm:text-5xl">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="eyebrow">{article.category}</span>
+              {article.isBreaking ? (
+                <span className="rounded-full bg-patrika-marigold px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-white">
+                  Breaking News
+                </span>
+              ) : null}
+            </div>
+            <h1 className="mt-3 font-editorial text-3xl font-bold leading-tight text-patrika-ink [overflow-wrap:anywhere] dark:text-white sm:text-5xl">
               {article.title}
             </h1>
 

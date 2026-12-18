@@ -6,7 +6,7 @@
  */
 
 import { getReaderLanguage } from "../constants";
-import { sanitizeArticleText } from "../utils/sanitizeArticleText";
+import { normalizeImageUrl, sanitizeArticleText } from "../utils/sanitizeArticleText";
 
 const DEFAULT_API_BASE = "https://ai-news-pipeline.onrender.com";
 const BASE = (import.meta.env.VITE_NEWS_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
@@ -82,8 +82,8 @@ function adapt(a) {
     slug:        a.slug        || null,
     title:       sanitizeArticleText(a.title || a.title_en || a.raw_title || "Untitled"),
     summary:     sanitizeArticleText(a.summary || "", { maxLength: 900 }),
-    content:     sanitizeArticleText(a.content || a.content_en || a.raw_content || ""),
-    imageUrl:    typeof a.image_url === "string" ? a.image_url.trim() : "",
+    content:     sanitizeArticleText(a.content || a.content_en || a.raw_content || "", { preserveParagraphs: true }),
+    imageUrl:    normalizeImageUrl(a.image_url),
     sourceName:  a.source_name || "Unknown source",
     sourceDomain: a.source_domain || "",
     sourceUrl:   a.source_url || "",
