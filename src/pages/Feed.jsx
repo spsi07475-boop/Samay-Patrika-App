@@ -101,6 +101,16 @@ export default function Feed() {
     );
   }, [articles.length]);
 
+  const handleWheel = useCallback(
+    (event) => {
+      if (Math.abs(event.deltaY) < 12) return;
+      event.preventDefault();
+      if (scrollLockRef.current) return;
+      scrollToArticle(activeIndexRef.current + (event.deltaY > 0 ? 1 : -1));
+    },
+    [scrollToArticle]
+  );
+
   const handleKeyDown = useCallback(
     (event) => {
       if (event.key === "ArrowDown" || event.key === "PageDown") {
@@ -148,17 +158,17 @@ export default function Feed() {
       ref={containerRef}
       tabIndex={0}
       onScroll={handleScroll}
+      onWheel={handleWheel}
       onKeyDown={handleKeyDown}
-      className="h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain snap-y snap-mandatory bg-patrika-paper text-patrika-ink outline-none dark:bg-patrika-dark dark:text-white md:h-[calc(100dvh-4rem)]"
+      className="no-scrollbar h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain snap-y snap-mandatory bg-patrika-paper text-patrika-ink outline-none dark:bg-patrika-dark dark:text-white"
     >
-      {displayArticles.length < 40 ? <div className="sticky top-0 z-20 border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-xs font-semibold text-amber-900">Only {displayArticles.length} stories are currently available in this language. More stories will appear after the next refresh.</div> : null}
       {displayArticles.map((article, index) => (
         <section
           key={article.id}
           ref={(node) => {
             sectionRefs.current[index] = node;
           }}
-          className="relative mx-auto flex min-h-[calc(100dvh-4rem)] max-w-md snap-start flex-col justify-end overflow-hidden border-x border-patrika-line bg-white px-5 pb-28 pt-6 shadow-sm dark:border-white/10 dark:bg-patrika-dark md:min-h-[calc(100dvh-4rem)] md:pb-8"
+          className="relative mx-auto flex h-[calc(100dvh-4rem)] max-w-md shrink-0 snap-start snap-always flex-col justify-end overflow-hidden border-x border-patrika-line bg-white px-5 pb-28 pt-6 shadow-sm dark:border-white/10 dark:bg-patrika-dark md:pb-8"
         >
           <div className="absolute inset-0 bg-gradient-to-br from-patrika-navy via-patrika-dark-surface to-patrika-marigold" />
           {article.imageUrl ? (
