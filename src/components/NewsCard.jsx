@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import BookmarkButton from "./BookmarkButton";
 import ShareButton from "./ShareButton";
 
-export default function NewsCard({ article, featured = false }) {
+export default function NewsCard({ article, featured = false, eager = false }) {
   const [imageFailed, setImageFailed] = useState(false);
 
   useEffect(() => {
@@ -31,7 +31,8 @@ export default function NewsCard({ article, featured = false }) {
             <img
               src={article.imageUrl}
               alt={imageAlt}
-              loading="lazy"
+              loading={eager ? "eager" : "lazy"}
+              fetchPriority={eager ? "high" : "auto"}
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setImageFailed(true)}

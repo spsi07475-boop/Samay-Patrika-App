@@ -4,7 +4,9 @@ import BookmarkButton from "../components/BookmarkButton";
 import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import { APP_NAME, getReaderLanguage } from "../constants";
-import { getCachedLatestNews, getLatestNews, getLiveStatus } from "../services/newsApi";
+import { getCachedLatestNews, getLatestNews, getLiveStatus, getNewsPage } from "../services/newsApi";
+
+const INITIAL_FAST_PAGE_SIZE = 10;
 
 export default function Feed() {
   const cachedArticles = getCachedLatestNews();
@@ -16,22 +18,36 @@ export default function Feed() {
   const sectionRefs = useRef([]);
   const activeIndexRef = useRef(0);
   const scrollLockRef = useRef(false);
+  const [maxVisitedIndex, setMaxVisitedIndex] = useState(0);
   const [lastStatus, setLastStatus] = useState({ latestUpdatedAt: null, breakingCount: 0 });
 
   const loadFeed = useCallback(async ({ refresh = false } = {}) => {
+    const hasCache = Boolean(getCachedLatestNews()?.length);
     if (refresh) setRefreshing(true);
-    else if (!getCachedLatestNews()) setLoading(true);
+    else if (!hasCache) setLoading(true);
     setError("");
 
     try {
-      const [data, status] = await Promise.all([getLatestNews(), getLiveStatus()]);
-      setArticles(data);
-      if (status) {
-        setLastStatus({
-          latestUpdatedAt: status.latest_updated_at || null,
-          breakingCount: status.breaking_count || 0,
-        });
+      // On cold launch with no cache, grab a small first batch for instant paint,
+      // then seamlessly hydrate the full 40-article feed in the background.
+      if (!refresh && !hasCache) {
+        const fastPage = await getNewsPage(1, INITIAL_FAST_PAGE_SIZE);
+        if (fastPage.items?.length) {
+          setArticles(fastPage.items);
+          setLoading(false);
+        }
+        getLatestNews()
+          .then((fullData) => {
+            if (fullData?.length) setArticles(fullData);
+          })
+          .catch(() => {
+            /* keep the fast initial batch if the background expand fails */
+          });
+        return;
       }
+
+      const data = await getLatestNews();
+      setArticles(data);
     } catch (err) {
       setError(err.message || "Unable to load the feed.");
     } finally {
@@ -55,11 +71,20 @@ export default function Feed() {
       if (document.visibilityState !== "visible") return;
       try {
         const status = await getLiveStatus();
+        if (!status) return;
+        const nextStatus = {
+          latestUpdatedAt: status.latest_updated_at || null,
+          breakingCount: status.breaking_count || 0,
+        };
+        if (lastStatus.latestUpdatedAt === null) {
+          setLastStatus(nextStatus);
+          return;
+        }
         if (
-          status &&
-          (status.latest_updated_at !== lastStatus.latestUpdatedAt ||
-            status.breaking_count !== lastStatus.breakingCount)
+          nextStatus.latestUpdatedAt !== lastStatus.latestUpdatedAt ||
+          nextStatus.breakingCount !== lastStatus.breakingCount
         ) {
+          setLastStatus(nextStatus);
           loadFeed();
         }
       } catch (err) {
@@ -79,6 +104,7 @@ export default function Feed() {
 
       scrollLockRef.current = true;
       activeIndexRef.current = nextIndex;
+      setMaxVisitedIndex((prev) => Math.max(prev, nextIndex));
       sectionRefs.current[nextIndex]?.scrollIntoView({
         behavior: "smooth",
         block: "start",
@@ -94,10 +120,12 @@ export default function Feed() {
   const handleScroll = useCallback((event) => {
     const container = event.currentTarget;
     const pageHeight = container.clientHeight || 1;
-    activeIndexRef.current = Math.max(
+    const nextIndex = Math.max(
       0,
       Math.min(articles.length - 1, Math.round(container.scrollTop / pageHeight))
     );
+    activeIndexRef.current = nextIndex;
+    setMaxVisitedIndex((prev) => (nextIndex > prev ? nextIndex : prev));
   }, [articles.length]);
 
   const handleWheel = useCallback(
@@ -170,10 +198,12 @@ export default function Feed() {
           className="relative mx-auto flex h-[calc(100dvh-4rem)] max-w-md shrink-0 snap-start snap-always flex-col justify-end overflow-hidden border-x border-patrika-line bg-white px-5 pb-28 pt-6 shadow-sm dark:border-white/10 dark:bg-patrika-dark md:pb-8"
         >
           <div className="absolute inset-0 bg-gradient-to-br from-patrika-navy via-patrika-dark-surface to-patrika-marigold" />
-          {article.imageUrl ? (
+          {article.imageUrl && index <= maxVisitedIndex + 2 ? (
             <img
               src={article.imageUrl}
               alt={`${article.title} image`}
+              loading={index === 0 ? "eager" : "lazy"}
+              fetchPriority={index === 0 ? "high" : "low"}
               decoding="async"
               referrerPolicy="no-referrer"
               onError={(event) => {

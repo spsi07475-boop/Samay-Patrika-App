@@ -7,13 +7,14 @@ import ErrorState from "../components/ErrorState";
 import LoadingSkeleton from "../components/LoadingSkeleton";
 import NewsCard from "../components/NewsCard";
 import { APP_NAME, CATEGORIES, getReaderLanguage } from "../constants";
-import { getNewsByCategory } from "../services/newsApi";
+import { getCachedCategoryNews, getNewsByCategory } from "../services/newsApi";
 
 export default function Categories() {
   const [searchParams, setSearchParams] = useSearchParams();
   const selected = searchParams.get("category") || "top";
-  const [articles, setArticles] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const initialCached = getCachedCategoryNews(selected);
+  const [articles, setArticles] = useState(initialCached || []);
+  const [loading, setLoading] = useState(!initialCached);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
 
@@ -28,8 +29,15 @@ export default function Categories() {
 
   const loadCategory = useCallback(
     async ({ refresh = false } = {}) => {
-      if (refresh) setRefreshing(true);
-      if (!refresh) setLoading(true);
+      const cached = getCachedCategoryNews(selected);
+      if (refresh) {
+        setRefreshing(true);
+      } else if (cached?.length) {
+        setArticles(cached);
+        setLoading(false);
+      } else {
+        setLoading(true);
+      }
       setError("");
 
       try {

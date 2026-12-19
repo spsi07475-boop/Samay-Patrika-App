@@ -6,18 +6,18 @@ import OfflineBanner from "./components/OfflineBanner";
 import { useOnlineStatus } from "./hooks/useOnlineStatus";
 import { useTheme } from "./hooks/useTheme";
 import { usePushNotifications } from "./hooks/usePushNotifications";
-import About from "./pages/About";
-import ArticleDetail from "./pages/ArticleDetail";
-import Bookmarks from "./pages/Bookmarks";
-import Categories from "./pages/Categories";
 import Feed from "./pages/Feed";
 import Home from "./pages/Home";
-import Search from "./pages/Search";
-import Settings from "./pages/Settings";
 import NotificationToast from "./components/NotificationToast";
 
 const isAdminMode = import.meta.env.VITE_APP_MODE === "admin";
 const AdminPortal = isAdminMode ? lazy(() => import("./pages/AdminPortal")) : null;
+const About = lazy(() => import("./pages/About"));
+const ArticleDetail = lazy(() => import("./pages/ArticleDetail"));
+const Bookmarks = lazy(() => import("./pages/Bookmarks"));
+const Categories = lazy(() => import("./pages/Categories"));
+const Search = lazy(() => import("./pages/Search"));
+const Settings = lazy(() => import("./pages/Settings"));
 
 export default function App() {
   const isOnline = useOnlineStatus();
@@ -51,19 +51,21 @@ export default function App() {
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>
         ) : (
-          <Routes>
-            <Route path="/" element={<Navigate to="/feed" replace />} />
-            <Route path="/home" element={<Home />} />
-            <Route path="/feed" element={<Feed />} />
-            <Route path="/admin" element={<Navigate to="/feed" replace />} />
-            <Route path="/categories" element={<Categories />} />
-            <Route path="/search" element={<Search />} />
-            <Route path="/bookmarks" element={<Bookmarks />} />
-            <Route path="/settings" element={<Settings theme={theme} onToggleTheme={toggleTheme} />} />
-            <Route path="/article/:id" element={<ArticleDetail />} />
-            <Route path="/about" element={<About />} />
-            <Route path="*" element={<Navigate to="/feed" replace />} />
-          </Routes>
+          <Suspense fallback={<div className="min-h-[50dvh]" />}>
+            <Routes>
+              <Route path="/" element={<Navigate to="/feed" replace />} />
+              <Route path="/home" element={<Home />} />
+              <Route path="/feed" element={<Feed />} />
+              <Route path="/admin" element={<Navigate to="/feed" replace />} />
+              <Route path="/categories" element={<Categories />} />
+              <Route path="/search" element={<Search />} />
+              <Route path="/bookmarks" element={<Bookmarks />} />
+              <Route path="/settings" element={<Settings theme={theme} onToggleTheme={toggleTheme} />} />
+              <Route path="/article/:id" element={<ArticleDetail />} />
+              <Route path="/about" element={<About />} />
+              <Route path="*" element={<Navigate to="/feed" replace />} />
+            </Routes>
+          </Suspense>
         )}
       </main>
       {showAppShell && <BottomNav />}

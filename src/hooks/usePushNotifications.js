@@ -97,9 +97,12 @@ export function usePushNotifications() {
       }
     }
 
-    setup();
+    const startTimer = window.setTimeout(() => {
+      if (active) setup();
+    }, 600);
     return () => {
       active = false;
+      window.clearTimeout(startTimer);
       handles.forEach((handle) => {
         try {
           handle?.remove?.();

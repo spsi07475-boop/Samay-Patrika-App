@@ -48,10 +48,7 @@ export default function Home() {
     setError("");
 
     try {
-      const [homepageData, status] = await Promise.all([
-        getHomepage(),
-        getLiveStatus().catch(() => null),
-      ]);
+      const homepageData = await getHomepage();
       const homepageLatest = homepageData?.latest || [];
       const homepageBreaking = homepageData?.breaking || homepageLatest.filter((item) => item.isBreaking);
       setRawBreaking(homepageBreaking);
@@ -59,13 +56,6 @@ export default function Home() {
       setNextPage(2);
       setHasMore(mergeUnique(homepageBreaking, homepageLatest).length >= 20);
       setLoading(false);
-
-      if (status) {
-        setLastStatus({
-          latestUpdatedAt: status.latest_updated_at || null,
-          breakingCount: status.breaking_count || 0,
-        });
-      }
 
       if (!homepageLatest.length && !homepageBreaking.length) {
         try {
@@ -119,11 +109,20 @@ export default function Home() {
       if (document.visibilityState !== "visible") return;
       try {
         const status = await getLiveStatus();
+        if (!status) return;
+        const nextStatus = {
+          latestUpdatedAt: status.latest_updated_at || null,
+          breakingCount: status.breaking_count || 0,
+        };
+        if (lastStatus.latestUpdatedAt === null) {
+          setLastStatus(nextStatus);
+          return;
+        }
         if (
-          status &&
-          (status.latest_updated_at !== lastStatus.latestUpdatedAt ||
-            status.breaking_count !== lastStatus.breakingCount)
+          nextStatus.latestUpdatedAt !== lastStatus.latestUpdatedAt ||
+          nextStatus.breakingCount !== lastStatus.breakingCount
         ) {
+          setLastStatus(nextStatus);
           loadNews();
         }
       } catch (err) {
@@ -216,7 +215,7 @@ export default function Home() {
             </div>
           ) : null}
 
-          {featured ? <NewsCard article={featured} featured /> : null}
+          {featured ? <NewsCard article={featured} featured eager /> : null}
           <div className="grid gap-4 lg:grid-cols-2">
             {rest.map((article) => (
               <NewsCard key={article.id} article={article} />

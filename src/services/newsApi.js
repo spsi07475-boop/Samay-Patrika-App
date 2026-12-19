@@ -14,6 +14,8 @@ const ADMIN_SESSION_KEY = "samaya_admin_session";
 const HOMEPAGE_CACHE_KEY = "samaya_homepage_cache_v3";
 const LATEST_CACHE_KEY = "samaya_latest_cache_v3";
 const NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
+const NEWS_STALE_CACHE_MAX_MS = 7 * 24 * 60 * 60 * 1000;
+const CATEGORY_CACHE_KEY = "samaya_category_cache_v1";
 
 class ApiClientError extends Error {
   constructor(message, { status = 0 } = {}) {
@@ -31,10 +33,10 @@ function languageCacheKey(key) {
   return `${key}:${getReaderLanguage()}`;
 }
 
-function readNewsCache(key) {
+function readNewsCache(key, maxAgeMs = NEWS_STALE_CACHE_MAX_MS) {
   try {
     const value = JSON.parse(window.localStorage.getItem(key) || "null");
-    return value?.savedAt && Date.now() - value.savedAt < NEWS_CACHE_TTL_MS ? value.data : null;
+    return value?.savedAt && Date.now() - value.savedAt < maxAgeMs ? value.data : null;
   } catch {
     return null;
   }
@@ -48,6 +50,13 @@ function writeNewsCache(key, data) {
 
 export const getCachedHomepage = () => readNewsCache(languageCacheKey(HOMEPAGE_CACHE_KEY));
 export const getCachedLatestNews = () => readNewsCache(languageCacheKey(LATEST_CACHE_KEY));
+export const getCachedCategoryNews = (category) =>
+  !category || category === "top"
+    ? getCachedLatestNews()
+    : readNewsCache(languageCacheKey(`${CATEGORY_CACHE_KEY}:${category}`));
+
+export const isHomepageCacheFresh = () => Boolean(readNewsCache(languageCacheKey(HOMEPAGE_CACHE_KEY), NEWS_CACHE_TTL_MS));
+export const isLatestCacheFresh = () => Boolean(readNewsCache(languageCacheKey(LATEST_CACHE_KEY), NEWS_CACHE_TTL_MS));
 
 function getAdminSession() {
   try {
@@ -142,10 +151,12 @@ async function apiFetch(path, options = {}) {
     signal?.addEventListener?.("abort", abortFromCaller, { once: true });
 
     try {
+      const isAdminRequest = path.startsWith("/api/v1/admin");
+      const method = (fetchOptions.method || "GET").toUpperCase();
       res = await fetch(`${BASE}${path}`, {
         ...fetchOptions,
         headers,
-        cache: "no-store",
+        cache: isAdminRequest || method !== "GET" ? "no-store" : "default",
         signal: controller.signal,
       });
       break;
@@ -246,12 +257,16 @@ export async function getNewsByCategory(category) {
     return getLatestNews();
   }
   const language = getReaderLanguage();
+  let items;
   if (category === "breaking") {
     const data = await apiFetch(`/api/v1/news/breaking?page=1&page_size=40&language=${language}`);
-    return (data.items || []).map(adapt);
+    items = (data.items || []).map(adapt);
+  } else {
+    const data = await apiFetch(`/api/v1/news/category/${encodeURIComponent(category)}?page=1&page_size=40&language=${language}`);
+    items = (data.items || []).map(adapt);
   }
-  const data = await apiFetch(`/api/v1/news/category/${encodeURIComponent(category)}?page=1&page_size=40&language=${language}`);
-  return (data.items || []).map(adapt);
+  writeNewsCache(languageCacheKey(`${CATEGORY_CACHE_KEY}:${category}`), items);
+  return items;
 }
 
 export async function searchNews(query) {
