@@ -80,6 +80,17 @@ export function hasAdminSession() {
   return Boolean(session?.access_token && session?.expires_at && session.expires_at * 1000 > Date.now());
 }
 
+export function getStoredAdminInfo() {
+  const session = getAdminSession();
+  if (!session) return null;
+  return {
+    username: session.username || "admin",
+    userId: session.user_id || (session.is_primary === false ? "" : "primary"),
+    isPrimary: session.is_primary !== false,
+    role: session.role || "admin",
+  };
+}
+
 // ── Field adapter ──────────────────────────────────────────────────────────
 function adapt(a) {
   const originalPublishedAt = a.original_published_at || null;
@@ -89,25 +100,39 @@ function adapt(a) {
   return {
     id:          String(a.id || a.slug || Math.random()),
     slug:        a.slug        || null,
-    title:       sanitizeArticleText(a.title || a.title_en || a.raw_title || "Untitled"),
-    summary:     sanitizeArticleText(a.summary || "", { maxLength: 900 }),
-    content:     sanitizeArticleText(a.content || a.content_en || a.raw_content || "", { preserveParagraphs: true }),
+    title:       sanitizeArticleText(a.title || a.title_en || a.title_kn || a.raw_title || "Untitled"),
+    summary:     sanitizeArticleText(a.summary || a.summary_en || a.summary_kn || "", { maxLength: 900 }),
+    content:     sanitizeArticleText(a.content || a.content_en || a.content_kn || a.raw_content || "", { preserveParagraphs: true }),
+    titleEn:     a.title_en || "",
+    summaryEn:   a.summary_en || "",
+    contentEn:   a.content_en || "",
+    titleKn:     a.title_kn || "",
+    summaryKn:   a.summary_kn || "",
+    contentKn:   a.content_kn || "",
+    rawTitle:    a.raw_title || "",
+    rawContent:  a.raw_content || "",
     imageUrl:    normalizeImageUrl(a.image_url),
     sourceName:  a.source_name || "Unknown source",
     sourceDomain: a.source_domain || "",
     sourceUrl:   a.source_url || "",
     originalUrl: a.original_url || a.source_url || "",
-    language:    a.language === "kn" ? "kn" : "en",
+    language:    a.language === "kn" || String(a.original_language || "").startsWith("kn") ? "kn" : "en",
     category:    a.category    || "General",
     originalPublishedAt,
     publishedAt: displayPublishedAt,
     uploadedAt,
     author:      a.author      || "",
-    isBreaking:  a.is_breaking || false,
+    isBreaking:  Boolean(a.is_breaking),
+    isPinned:    Boolean(a.is_pinned),
+    pinnedUntil: a.pinned_until || null,
+    priority:    typeof a.priority === "number" ? a.priority : 4,
     tags:        Array.isArray(a.tags) ? a.tags : [],
     metaDescription: a.meta_description || "",
     canonicalUrl:    a.canonical_url    || "",
     status:      a.status      || "draft",
+    previousStatus: a.previous_status || null,
+    deletedAt:   a.deleted_at || null,
+    deletedBy:   a.deleted_by || null,
     errorMessage: a.error_message || null,
   };
 }
@@ -293,9 +318,23 @@ export async function getAdminDashboard() {
   return apiFetch("/api/v1/admin/dashboard");
 }
 
-export async function getAdminArticles(page = 1, pageSize = 100) {
+export async function getAdminMe() {
+  return apiFetch("/api/v1/admin/auth/me");
+}
+
+export async function getAdminArticles(page = 1, pageSize = 40, filters = {}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  if (filters.q && filters.q.trim()) params.set("q", filters.q.trim());
+  if (filters.status && filters.status !== "all") params.set("status", filters.status);
+  if (filters.category && filters.category !== "all") params.set("category", filters.category);
+  if (typeof filters.isBreaking === "boolean") params.set("is_breaking", String(filters.isBreaking));
+  if (typeof filters.isPinned === "boolean") params.set("is_pinned", String(filters.isPinned));
+
   try {
-    const data = await apiFetch(`/api/v1/admin/articles?page=${page}&page_size=${pageSize}`, {
+    const data = await apiFetch(`/api/v1/admin/articles?${params.toString()}`, {
       timeoutMs: 30000,
       timeoutMessage: "Admin articles are taking too long to load. Please try again.",
       networkMessage: "Unable to reach the admin server. Check your connection and try again.",
@@ -303,15 +342,21 @@ export async function getAdminArticles(page = 1, pageSize = 100) {
     });
     return {
       total: data.total || 0,
+      page: data.page || page,
+      pageSize: data.page_size || pageSize,
+      capped: Boolean(data.capped),
       items: (data.items || []).map(adapt),
       warning: data.warning || "",
     };
   } catch (error) {
+    if (filters.status === "deleted") throw error;
     const homepage = await getHomepage();
     const fallbackItems = [...(homepage.breaking || []), ...(homepage.latest || [])];
     if (fallbackItems.length) {
       return {
         total: fallbackItems.length,
+        page: 1,
+        pageSize: fallbackItems.length,
         items: fallbackItems,
         warning: "Showing cached published articles because the admin article database is temporarily unavailable.",
       };
@@ -362,6 +407,97 @@ export async function deleteAdminArticle(id) {
   });
 }
 
+export async function restoreAdminArticle(id, targetStatus = null) {
+  return apiFetch(`/api/v1/admin/articles/${id}/restore`, {
+    method: "POST",
+    body: JSON.stringify(targetStatus ? { target_status: targetStatus } : {}),
+  });
+}
+
+export async function permanentDeleteAdminArticle(id) {
+  return apiFetch(`/api/v1/admin/articles/${id}/permanent`, {
+    method: "DELETE",
+  });
+}
+
+export async function setAdminArticleStatus(id, status) {
+  return apiFetch(`/api/v1/admin/articles/${id}/status`, {
+    method: "POST",
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function pinAdminArticle(id, payload = {}) {
+  return apiFetch(`/api/v1/admin/articles/${id}/pin`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function bulkAdminArticles(payload) {
+  return apiFetch("/api/v1/admin/articles/bulk", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function enableSource(sourceId) {
+  return apiFetch(`/api/v1/admin/sources/${encodeURIComponent(sourceId)}/enable`, {
+    method: "POST",
+  });
+}
+
+export async function disableSource(sourceId) {
+  return apiFetch(`/api/v1/admin/sources/${encodeURIComponent(sourceId)}/disable`, {
+    method: "POST",
+  });
+}
+
+export async function getSchedulerStatus() {
+  return apiFetch("/api/v1/admin/scheduler/status");
+}
+
+export async function getSchedulerLogs(limit = 30) {
+  return apiFetch(`/api/v1/admin/scheduler/logs?limit=${limit}`);
+}
+
+export async function getPipelineRuns(limit = 20) {
+  return apiFetch(`/api/v1/admin/runs?limit=${limit}`);
+}
+
+export async function getDatabaseHealth() {
+  return apiFetch("/api/v1/admin/database/health");
+}
+
+export async function getBackups() {
+  return apiFetch("/api/v1/admin/backups");
+}
+
+export async function getBackupDetail(filename) {
+  return apiFetch(`/api/v1/admin/backups/${encodeURIComponent(filename)}`);
+}
+
+export async function getAuditLogs(page = 1, pageSize = 30, filters = {}) {
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+  });
+  if (filters.action) params.set("action", filters.action);
+  if (filters.actor) params.set("actor", filters.actor);
+  return apiFetch(`/api/v1/admin/audit-logs?${params.toString()}`);
+}
+
+export async function getNotificationStats() {
+  return apiFetch("/api/v1/admin/notifications/stats");
+}
+
+export async function sendNotificationBroadcast(payload) {
+  return apiFetch("/api/v1/admin/notifications/broadcast", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 // ── Editorial Review Queue ─────────────────────────────────────────────────
 
 export async function triggerEditorialRefresh() {
@@ -407,9 +543,24 @@ export async function rejectQueueArticle(queueId, payload = {}) {
   });
 }
 
-export async function toggleBreakingNews(articleId) {
+export async function bulkApproveQueueArticles(articleIds, notes = "") {
+  return apiFetch("/api/v1/admin/queue/bulk-approve", {
+    method: "POST",
+    body: JSON.stringify({ article_ids: articleIds, notes: notes || undefined }),
+  });
+}
+
+export async function bulkRejectQueueArticles(articleIds, notes = "") {
+  return apiFetch("/api/v1/admin/queue/bulk-reject", {
+    method: "POST",
+    body: JSON.stringify({ article_ids: articleIds, notes: notes || undefined }),
+  });
+}
+
+export async function toggleBreakingNews(articleId, sendNotification = false) {
   return apiFetch(`/api/v1/admin/articles/${articleId}/breaking`, {
     method: "POST",
+    body: JSON.stringify({ send_notification: Boolean(sendNotification) }),
   });
 }
 

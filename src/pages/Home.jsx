@@ -37,7 +37,7 @@ export default function Home() {
   const [error, setError] = useState("");
   const [nextPage, setNextPage] = useState(2);
   const [hasMore, setHasMore] = useState(false);
-  const [lastStatus, setLastStatus] = useState({ latestUpdatedAt: null, breakingCount: 0 });
+  const [lastStatus, setLastStatus] = useState({ latestUpdatedAt: null, breakingCount: 0, totalArticles: null });
 
   const loadNews = useCallback(async ({ refresh = false } = {}) => {
     if (refresh) {
@@ -112,15 +112,17 @@ export default function Home() {
         if (!status) return;
         const nextStatus = {
           latestUpdatedAt: status.latest_updated_at || null,
-          breakingCount: status.breaking_count || 0,
+          breakingCount: status.breaking_count ?? 0,
+          totalArticles: typeof status.total_articles === "number" ? status.total_articles : null,
         };
-        if (lastStatus.latestUpdatedAt === null) {
+        if (lastStatus.latestUpdatedAt === null && lastStatus.totalArticles === null) {
           setLastStatus(nextStatus);
           return;
         }
         if (
           nextStatus.latestUpdatedAt !== lastStatus.latestUpdatedAt ||
-          nextStatus.breakingCount !== lastStatus.breakingCount
+          nextStatus.breakingCount !== lastStatus.breakingCount ||
+          nextStatus.totalArticles !== lastStatus.totalArticles
         ) {
           setLastStatus(nextStatus);
           loadNews();
@@ -129,8 +131,17 @@ export default function Home() {
         if (import.meta.env.DEV) console.warn("Silent polling error:", err);
       }
     };
-    const interval = setInterval(poll, 300000); // Pipeline refreshes every 15 minutes.
-    return () => clearInterval(interval);
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") poll();
+    };
+    const interval = setInterval(poll, 60000);
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
+    window.addEventListener("focus", onVisibilityOrFocus);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
+      window.removeEventListener("focus", onVisibilityOrFocus);
+    };
   }, [lastStatus, loadNews]);
 
   const latestBreaking = rawBreaking[0] || rawLatest.find((article) => article.isBreaking);

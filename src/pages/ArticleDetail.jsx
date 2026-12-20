@@ -43,8 +43,11 @@ export default function ArticleDetail() {
         setArticle(data.find((item) => item.id === id) || null);
       }
     } catch (err) {
-      // If full fetch fails but we already have summary data, keep it
-      if (!article) {
+      // If the backend confirms the article was deleted/unpublished (404), clear stale state.
+      if (err?.status === 404) {
+        setArticle(null);
+        setError("");
+      } else if (!article) {
         setError(err.message || "Unable to load this story.");
       }
     } finally {
