@@ -5,7 +5,7 @@ import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import LoadingSkeleton from "../components/LoadingSkeleton";
 import NewsCard from "../components/NewsCard";
-import { APP_NAME } from "../constants";
+import { APP_NAME, LANGUAGE_CHANGE_EVENT } from "../constants";
 import { searchNews } from "../services/newsApi";
 
 export default function Search() {
@@ -41,6 +41,11 @@ export default function Search() {
     document.title = activeQuery ? `${APP_NAME} | Search: ${activeQuery}` : `${APP_NAME} | Search`;
     setQuery(activeQuery);
     runSearch(activeQuery);
+    const handleLanguageChange = () => {
+      if (activeQuery.trim()) runSearch(activeQuery);
+    };
+    window.addEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
+    return () => window.removeEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
   }, [activeQuery, runSearch]);
 
   function handleSubmit(event) {

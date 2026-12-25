@@ -16,11 +16,12 @@ export default function ArticleDetail() {
   const navigate = useNavigate();
   const { bookmarks } = useBookmarks();
 
-  // Use article passed via navigation state, or find in bookmarks as initial data
-  const initialArticle =
-    state?.article ||
-    bookmarks.find((item) => item.id === id || item.slug === id) ||
+  const bookmarkedArticle =
+    bookmarks.find((item) => String(item.id) === String(id) || String(item.slug) === String(id)) ||
     null;
+
+  // Use article passed via navigation state, or find in bookmarks as initial data
+  const initialArticle = state?.article || bookmarkedArticle || null;
 
   const [article, setArticle] = useState(initialArticle);
   const [loading, setLoading] = useState(!initialArticle);
@@ -40,20 +41,22 @@ export default function ArticleDetail() {
       } else {
         // Fall back: scan the latest news list by id
         const data = await getLatestNews();
-        setArticle(data.find((item) => item.id === id) || null);
+        const found = data.find((item) => String(item.id) === String(id));
+        if (found) setArticle(found);
+        else if (!bookmarkedArticle && !initialArticle) setArticle(null);
       }
     } catch (err) {
-      // If the backend confirms the article was deleted/unpublished (404), clear stale state.
-      if (err?.status === 404) {
+      // Keep saved bookmarks readable offline or after they roll out of the live feed.
+      if (err?.status === 404 && !bookmarkedArticle) {
         setArticle(null);
         setError("");
-      } else if (!article) {
+      } else if (!initialArticle && !bookmarkedArticle) {
         setError(err.message || "Unable to load this story.");
       }
     } finally {
       setLoading(false);
     }
-  }, [id, initialArticle]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, initialArticle, bookmarkedArticle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setImageFailed(false);

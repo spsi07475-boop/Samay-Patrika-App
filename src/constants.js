@@ -1,5 +1,6 @@
 export const APP_NAME = "Samaya Patrika";
 export const LANGUAGE_STORAGE_KEY = "samaya-patrika-language";
+export const LANGUAGE_CHANGE_EVENT = "samaya-language-change";
 
 export function getReaderLanguage() {
   try {
@@ -7,6 +8,19 @@ export function getReaderLanguage() {
   } catch {
     return "en";
   }
+}
+
+export function setReaderLanguage(language) {
+  const next = language === "kn" ? "kn" : "en";
+  try {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, next);
+  } catch {
+    // Storage can be unavailable in strict privacy modes.
+  }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new CustomEvent(LANGUAGE_CHANGE_EVENT, { detail: { language: next } }));
+  }
+  return next;
 }
 
 export const CATEGORIES = [

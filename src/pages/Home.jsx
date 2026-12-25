@@ -5,7 +5,7 @@ import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import SkeletonLoader from "../components/SkeletonLoader";
 import NewsCard from "../components/NewsCard";
-import { APP_NAME, getReaderLanguage } from "../constants";
+import { APP_NAME, LANGUAGE_CHANGE_EVENT } from "../constants";
 import { getCachedHomepage, getHomepage, getLiveStatus, getNewsPage } from "../services/newsApi";
 
 const PAGE_SIZE = 40;
@@ -102,6 +102,15 @@ export default function Home() {
   useEffect(() => {
     document.title = `${APP_NAME} | Latest News`;
     loadNews();
+    const handleLanguageChange = () => {
+      const nextCached = getCachedHomepage();
+      setRawBreaking(nextCached?.breaking || []);
+      setRawLatest(nextCached?.latest || []);
+      setLoading(!nextCached);
+      loadNews();
+    };
+    window.addEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
+    return () => window.removeEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
   }, [loadNews]);
 
   useEffect(() => {

@@ -1,6 +1,6 @@
-import { BellOff, Download, Moon, Newspaper, RefreshCw, ShieldCheck, Sun, UserRound } from "lucide-react";
+import { BellOff, Bookmark, Download, Moon, Newspaper, RefreshCw, ShieldCheck, Sun, UserRound } from "lucide-react";
 import { Link } from "react-router-dom";
-import { APP_NAME, getReaderLanguage, LANGUAGE_STORAGE_KEY } from "../constants";
+import { APP_NAME, getReaderLanguage, setReaderLanguage } from "../constants";
 import { useEffect, useState } from "react";
 import { APP_VERSION, checkForAppUpdate, openAppUpdate } from "../services/appUpdate";
 
@@ -63,12 +63,32 @@ export default function Settings({ theme, onToggleTheme }) {
 
         <section className="editorial-panel p-5">
           <label className="block text-lg font-bold text-patrika-ink dark:text-white" htmlFor="news-language">News language</label>
-          <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">Kannada mode keeps Kannada stories in Kannada. English mode uses the backend's English article fields when available.</p>
-          <select id="news-language" value={language} onChange={(event) => { const value = event.target.value; setLanguage(value); window.localStorage.setItem(LANGUAGE_STORAGE_KEY, value); }} className="mt-3 w-full rounded-lg border border-patrika-line bg-white p-3 font-semibold text-patrika-ink dark:border-white/15 dark:bg-patrika-dark dark:text-white">
+          <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">Kannada mode shows Kannada stories in Kannada. English mode shows English stories.</p>
+          <select id="news-language" value={language} onChange={(event) => { const value = setReaderLanguage(event.target.value); setLanguage(value); }} className="mt-3 w-full rounded-lg border border-patrika-line bg-white p-3 font-semibold text-patrika-ink dark:border-white/15 dark:bg-patrika-dark dark:text-white">
             <option value="en">English news</option>
             <option value="kn">ಕನ್ನಡ ಸುದ್ದಿ (Kannada)</option>
           </select>
-          <p className="mt-2 text-xs text-patrika-muted">The selection applies when you open or refresh a news screen.</p>
+          <p className="mt-2 text-xs text-patrika-muted">Your feed updates right away when you switch languages.</p>
+        </section>
+
+        <section className="editorial-panel p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex gap-4">
+              <Bookmark className="mt-1 h-5 w-5 text-patrika-marigold" aria-hidden="true" />
+              <div>
+                <h2 className="text-lg font-bold text-patrika-ink dark:text-white">Saved stories</h2>
+                <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">
+                  View and manage articles you saved on this device for offline reading.
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/bookmarks"
+              className="shrink-0 rounded-md border border-patrika-line bg-white px-3 py-2 text-sm font-bold text-patrika-navy transition hover:border-patrika-marigold hover:text-patrika-marigold dark:border-white/15 dark:bg-white/10 dark:text-white"
+            >
+              Open
+            </Link>
+          </div>
         </section>
         <section className="editorial-panel p-5">
           <div className="flex items-center justify-between gap-4">

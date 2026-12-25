@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import BookmarkButton from "../components/BookmarkButton";
 import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
-import { APP_NAME, getReaderLanguage } from "../constants";
+import { APP_NAME, LANGUAGE_CHANGE_EVENT } from "../constants";
 import { getCachedLatestNews, getLatestNews, getLiveStatus, getNewsPage } from "../services/newsApi";
 
 const INITIAL_FAST_PAGE_SIZE = 10;
@@ -59,6 +59,14 @@ export default function Feed() {
   useEffect(() => {
     document.title = `${APP_NAME} | Feed`;
     loadFeed();
+    const handleLanguageChange = () => {
+      const nextCached = getCachedLatestNews();
+      setArticles(nextCached || []);
+      setLoading(!nextCached?.length);
+      loadFeed();
+    };
+    window.addEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
+    return () => window.removeEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
   }, [loadFeed]);
 
   useEffect(() => {

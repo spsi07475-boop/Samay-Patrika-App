@@ -6,7 +6,7 @@ import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
 import LoadingSkeleton from "../components/LoadingSkeleton";
 import NewsCard from "../components/NewsCard";
-import { APP_NAME, CATEGORIES, getReaderLanguage } from "../constants";
+import { APP_NAME, CATEGORIES, LANGUAGE_CHANGE_EVENT } from "../constants";
 import { getCachedCategoryNews, getNewsByCategory } from "../services/newsApi";
 
 export default function Categories() {
@@ -56,7 +56,15 @@ export default function Categories() {
   useEffect(() => {
     document.title = `${APP_NAME} | ${categoryLabel}`;
     loadCategory();
-  }, [categoryLabel, loadCategory]);
+    const handleLanguageChange = () => {
+      const nextCached = getCachedCategoryNews(selected);
+      setArticles(nextCached || []);
+      setLoading(!nextCached?.length);
+      loadCategory();
+    };
+    window.addEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
+    return () => window.removeEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
+  }, [categoryLabel, loadCategory, selected]);
 
   function handleSelect(category) {
     setSearchParams(category === "top" ? {} : { category });

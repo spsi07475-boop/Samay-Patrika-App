@@ -51,14 +51,29 @@ export default function AppHeader({ theme, onToggleTheme }) {
           ))}
         </nav>
 
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-          className="tap-target border border-patrika-line bg-white text-patrika-navy hover:border-patrika-marigold hover:text-patrika-marigold dark:border-white/15 dark:bg-white/10 dark:text-white"
-        >
-          {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <NavLink
+            to="/bookmarks"
+            aria-label="Saved stories"
+            className={({ isActive }) =>
+              `tap-target border lg:hidden ${
+                isActive
+                  ? "border-patrika-marigold bg-white text-patrika-marigold dark:border-white dark:bg-white/15 dark:text-white"
+                  : "border-patrika-line bg-white text-patrika-navy hover:border-patrika-marigold hover:text-patrika-marigold dark:border-white/15 dark:bg-white/10 dark:text-white"
+              }`
+            }
+          >
+            <Bookmark className="h-5 w-5" aria-hidden="true" />
+          </NavLink>
+          <button
+            type="button"
+            onClick={onToggleTheme}
+            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+            className="tap-target border border-patrika-line bg-white text-patrika-navy hover:border-patrika-marigold hover:text-patrika-marigold dark:border-white/15 dark:bg-white/10 dark:text-white"
+          >
+            {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
     </header>
   );

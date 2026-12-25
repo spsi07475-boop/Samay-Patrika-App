@@ -91,18 +91,43 @@ export function getStoredAdminInfo() {
   };
 }
 
+function hasKannadaScript(text) {
+  return /[\u0c80-\u0cff]/.test(String(text || ""));
+}
+
 // ── Field adapter ──────────────────────────────────────────────────────────
 function adapt(a) {
   const originalPublishedAt = a.original_published_at || null;
   const uploadedAt = a.uploaded_at || a.published_at || a.created_at || a.updated_at || null;
   const displayPublishedAt = originalPublishedAt || uploadedAt;
+  const readerLanguage = getReaderLanguage();
+  const isKannada =
+    a.language === "kn" ||
+    String(a.original_language || "").toLowerCase().startsWith("kn") ||
+    Boolean(a.title_kn) ||
+    hasKannadaScript(a.title || a.raw_title);
+  const preferKn = readerLanguage === "kn" && isKannada;
 
   return {
     id:          String(a.id || a.slug || Math.random()),
     slug:        a.slug        || null,
-    title:       sanitizeArticleText(a.title || a.title_en || a.title_kn || a.raw_title || "Untitled"),
-    summary:     sanitizeArticleText(a.summary || a.summary_en || a.summary_kn || "", { maxLength: 900 }),
-    content:     sanitizeArticleText(a.content || a.content_en || a.content_kn || a.raw_content || "", { preserveParagraphs: true }),
+    title:       sanitizeArticleText(
+      (preferKn
+        ? (a.title_kn || a.title || a.raw_title || a.title_en)
+        : (a.title || a.title_en || a.title_kn || a.raw_title)) || "Untitled"
+    ),
+    summary:     sanitizeArticleText(
+      (preferKn
+        ? (a.summary_kn || a.summary || a.summary_en)
+        : (a.summary || a.summary_en || a.summary_kn)) || "",
+      { maxLength: 900 }
+    ),
+    content:     sanitizeArticleText(
+      (preferKn
+        ? (a.content_kn || a.content || a.raw_content || a.content_en)
+        : (a.content || a.content_en || a.content_kn || a.raw_content)) || "",
+      { preserveParagraphs: true }
+    ),
     titleEn:     a.title_en || "",
     summaryEn:   a.summary_en || "",
     contentEn:   a.content_en || "",
@@ -116,7 +141,7 @@ function adapt(a) {
     sourceDomain: a.source_domain || "",
     sourceUrl:   a.source_url || "",
     originalUrl: a.original_url || a.source_url || "",
-    language:    a.language === "kn" || String(a.original_language || "").startsWith("kn") ? "kn" : "en",
+    language:    isKannada ? "kn" : "en",
     category:    a.category    || "General",
     originalPublishedAt,
     publishedAt: displayPublishedAt,
@@ -298,11 +323,8 @@ export async function searchNews(query) {
   const q = query.trim();
   if (q.length < 2) return [];
   const language = getReaderLanguage();
-  const searchPath = `/api/v1/news/search?q=${encodeURIComponent(q)}&page=1&page_size=40`;
-  let data = await apiFetch(
-    `${searchPath}&language=${language}`
-  );
-  if (!(data.items || []).length) data = await apiFetch(searchPath);
+  const searchPath = `/api/v1/news/search?q=${encodeURIComponent(q)}&page=1&page_size=40&language=${language}`;
+  const data = await apiFetch(searchPath);
   return (data.items || []).map(adapt);
 }
 

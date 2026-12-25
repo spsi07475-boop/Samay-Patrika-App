@@ -3,16 +3,22 @@ import { useBookmarks } from "../hooks/useBookmarks";
 
 export default function BookmarkButton({ article, variant = "icon" }) {
   const { isBookmarked, toggleBookmark } = useBookmarks();
-  const active = isBookmarked(article.id);
+  const active = isBookmarked(article);
 
   const label = active ? "Remove bookmark" : "Save bookmark";
+
+  const handleClick = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    toggleBookmark(article);
+  };
 
   return (
     <button
       type="button"
       aria-label={label}
       aria-pressed={active}
-      onClick={() => toggleBookmark(article)}
+      onClick={handleClick}
       className={
         variant === "label"
           ? "inline-flex items-center gap-2 rounded-md border border-patrika-line px-3 py-2 text-sm font-semibold text-patrika-navy transition hover:border-patrika-marigold hover:text-patrika-marigold dark:border-white/15 dark:text-white"
