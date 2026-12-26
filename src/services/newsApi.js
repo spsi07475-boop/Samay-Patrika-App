@@ -14,7 +14,7 @@ const ADMIN_SESSION_KEY = "samaya_admin_session";
 const HOMEPAGE_CACHE_KEY = "samaya_homepage_cache_v3";
 const LATEST_CACHE_KEY = "samaya_latest_cache_v3";
 const NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
-const NEWS_STALE_CACHE_MAX_MS = 7 * 24 * 60 * 60 * 1000;
+const NEWS_STALE_CACHE_MAX_MS = 30 * 24 * 60 * 60 * 1000;
 const CATEGORY_CACHE_KEY = "samaya_category_cache_v1";
 
 class ApiClientError extends Error {
@@ -264,6 +264,32 @@ export async function loginAdmin(username, password) {
 
 // ── Public News Endpoints ──────────────────────────────────────────────────
 
+let lastWarmupAt = 0;
+
+/**
+ * Lightweight ping to wake up the Render server immediately on app open
+ * or when returning from background, without touching Firestore.
+ */
+export function warmBackend() {
+  if (!BASE) return;
+  const now = Date.now();
+  if (now - lastWarmupAt < 60 * 1000) return;
+  lastWarmupAt = now;
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), 10000);
+  fetch(`${BASE}/live`, {
+    method: "GET",
+    cache: "no-store",
+    signal: controller.signal,
+  })
+    .catch(() => {
+      // Best-effort wake-up ping; ignore errors.
+    })
+    .finally(() => {
+      window.clearTimeout(timeoutId);
+    });
+}
+
 export async function getLiveStatus() {
   return apiFetch("/api/v1/news/live-status");
 }
@@ -271,7 +297,9 @@ export async function getLiveStatus() {
 export async function getHomepage() {
   const language = getReaderLanguage();
   const data = await apiFetch(`/api/v1/news/homepage?language=${language}`, {
-    timeoutMs: 30000,
+    timeoutMs: 18000,
+    retries: 1,
+    retryDelayMs: 1200,
     timeoutMessage: "The news server is still preparing the latest stories. Please try again.",
   });
   const adapted = {
@@ -285,14 +313,20 @@ export async function getHomepage() {
 export async function getNewsPage(page = 1, pageSize = 40) {
   const language = getReaderLanguage();
   const data = await apiFetch(`/api/v1/news/?page=${page}&page_size=${pageSize}&language=${language}`, {
-    timeoutMs: 30000,
+    timeoutMs: 18000,
+    retries: 1,
+    retryDelayMs: 1200,
     timeoutMessage: "The news server is still preparing the latest stories. Please try again.",
   });
+  const adaptedItems = (data.items || []).map(adapt);
+  if (page === 1 && adaptedItems.length && pageSize >= 20) {
+    writeNewsCache(languageCacheKey(LATEST_CACHE_KEY), adaptedItems);
+  }
   return {
     page: data.page || page,
     pageSize: data.page_size || pageSize,
     total: data.total || 0,
-    items: (data.items || []).map(adapt),
+    items: adaptedItems,
   };
 }
 

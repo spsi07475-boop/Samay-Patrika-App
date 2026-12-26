@@ -1,11 +1,14 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AppHeader from "./components/AppHeader";
+import AppUpdateDialog from "./components/AppUpdateDialog";
 import BottomNav from "./components/BottomNav";
 import OfflineBanner from "./components/OfflineBanner";
 import { useOnlineStatus } from "./hooks/useOnlineStatus";
 import { useTheme } from "./hooks/useTheme";
 import { usePushNotifications } from "./hooks/usePushNotifications";
+import { checkForAppUpdate, isNativeAndroidUpdaterAvailable } from "./services/appUpdate";
+import { warmBackend } from "./services/newsApi";
 import Feed from "./pages/Feed";
 import Home from "./pages/Home";
 import NotificationToast from "./components/NotificationToast";
@@ -24,6 +27,38 @@ export default function App() {
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const { notification, dismissNotification, openNotification } = usePushNotifications();
+  const [availableUpdate, setAvailableUpdate] = useState(null);
+
+  useEffect(() => {
+    if (!isOnline) return;
+    warmBackend();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") warmBackend();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [isOnline]);
+
+  useEffect(() => {
+    if (!isOnline || !isNativeAndroidUpdaterAvailable()) return;
+    let cancelled = false;
+    // Defer update check slightly so initial news fetch gets full bandwidth/priority.
+    const timer = window.setTimeout(() => {
+      checkForAppUpdate()
+        .then((info) => {
+          if (!cancelled && info?.available) {
+            setAvailableUpdate(info);
+          }
+        })
+        .catch(() => {
+          // Silently ignore background update check failures.
+        });
+    }, 2500);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [isOnline]);
 
   const isAdminPath = location.pathname.startsWith("/admin");
   const showAppShell = !isAdminMode && !isAdminPath;
@@ -36,6 +71,10 @@ export default function App() {
         notification={notification}
         onDismiss={dismissNotification}
         onOpen={openNotification}
+      />
+      <AppUpdateDialog
+        update={availableUpdate}
+        onDismiss={() => setAvailableUpdate(null)}
       />
       <main className={showAppShell ? "pb-20 lg:pb-4" : ""}>
         {isAdminMode ? (

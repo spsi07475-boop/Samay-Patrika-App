@@ -15,7 +15,6 @@
 }
 
 html {
-  scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -35,12 +34,7 @@ body {
   background: #faf9f8;
 }
 
-.dark html {
-  scroll-behavior: smooth;
-  -webkit-tap-highlight-color: transparent;
-}
-
-body {
+.dark body {
   background: #00112e;
 }
 
@@ -103,5 +97,26 @@ body {
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+
+  .reels-feed {
+    -webkit-overflow-scrolling: touch;
+    scroll-snap-type: y mandatory;
+    touch-action: pan-y;
+    will-change: scroll-position;
+    transform: translateZ(0);
+  }
+
+  .reel-card {
+    contain: layout paint style;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+
+  .reel-image {
+    transform: translateZ(0);
+    backface-visibility: hidden;
   }
 }

@@ -2,17 +2,23 @@ import { BellOff, Bookmark, Download, Moon, Newspaper, RefreshCw, ShieldCheck, S
 import { Link } from "react-router-dom";
 import { APP_NAME, getReaderLanguage, setReaderLanguage } from "../constants";
 import { useEffect, useState } from "react";
-import { APP_VERSION, checkForAppUpdate, openAppUpdate } from "../services/appUpdate";
+import { APP_VERSION, checkForAppUpdate } from "../services/appUpdate";
+import AppUpdateDialog from "../components/AppUpdateDialog";
 
 export default function Settings({ theme, onToggleTheme }) {
   const [language, setLanguage] = useState(getReaderLanguage());
   const [update, setUpdate] = useState(null);
   const [updateState, setUpdateState] = useState("idle");
+  const [showUpdateDialog, setShowUpdateDialog] = useState(false);
   const checkUpdate = async () => {
     setUpdateState("checking");
     try {
-      setUpdate(await checkForAppUpdate());
+      const result = await checkForAppUpdate();
+      setUpdate(result);
       setUpdateState("done");
+      if (result?.available) {
+        setShowUpdateDialog(true);
+      }
     } catch {
       setUpdateState("error");
     }
@@ -49,8 +55,8 @@ export default function Settings({ theme, onToggleTheme }) {
               {updateState === "done" && !update?.available ? <p className="mt-2 text-sm font-semibold text-emerald-700 dark:text-emerald-300">You have the latest version.</p> : null}
               {updateState === "error" ? <p className="mt-2 text-sm font-semibold text-red-700 dark:text-red-300">The update check failed. Please try again when online.</p> : null}
               {update?.available ? (
-                <button type="button" onClick={() => openAppUpdate(update.downloadUrl)} className="mt-3 inline-flex items-center gap-2 rounded-md bg-patrika-navy px-4 py-2.5 text-sm font-bold text-white dark:bg-white dark:text-patrika-navy">
-                  <Download className="h-4 w-4" /> Download version {update.latestVersion}
+                <button type="button" onClick={() => setShowUpdateDialog(true)} className="mt-3 inline-flex items-center gap-2 rounded-md bg-patrika-navy px-4 py-2.5 text-sm font-bold text-white dark:bg-white dark:text-patrika-navy">
+                  <Download className="h-4 w-4" /> Update to version {update.latestVersion}
                 </button>
               ) : (
                 <button type="button" onClick={checkUpdate} disabled={updateState === "checking"} className="mt-3 inline-flex items-center gap-2 rounded-md border border-patrika-line bg-white px-4 py-2.5 text-sm font-bold text-patrika-navy disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-white">
@@ -163,6 +169,12 @@ export default function Settings({ theme, onToggleTheme }) {
       >
         About Samaya Patrika
       </Link>
+      {showUpdateDialog && (
+        <AppUpdateDialog
+          update={update}
+          onDismiss={() => setShowUpdateDialog(false)}
+        />
+      )}
     </div>
   );
 }
