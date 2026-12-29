@@ -158,17 +158,19 @@ export default function Feed() {
         return;
       }
 
+      let nextHasMore = hasMore;
       setArticles((prev) => {
         const merged = sortAndDedupeByDay([...prev, ...nextItems]);
         if (merged.length === prev.length) {
-          setHasMore(false);
+          nextHasMore = false;
         } else if (totalRef.current != null && merged.length >= totalRef.current) {
-          setHasMore(false);
+          nextHasMore = false;
         } else if (nextItems.length < PAGE_SIZE) {
-          setHasMore(false);
+          nextHasMore = false;
         }
         return merged;
       });
+      if (!nextHasMore) setHasMore(false);
       setPage(nextPage);
     } catch {
       // Allow retrying naturally when user scrolls again
@@ -321,11 +323,33 @@ export default function Feed() {
 
   if (loading) {
     return (
-      <div className="min-h-[calc(100dvh-4rem)] bg-patrika-paper px-4 py-6 text-patrika-ink dark:bg-patrika-dark dark:text-white">
-        <div className="mx-auto flex h-[calc(100dvh-9rem)] max-w-md animate-pulse flex-col justify-end rounded-2xl border border-patrika-line bg-white p-5 dark:border-white/10 dark:bg-patrika-dark-surface">
-          <div className="mb-4 h-4 w-24 rounded bg-ink-100 dark:bg-white/20" />
-          <div className="mb-3 h-8 w-5/6 rounded bg-ink-100 dark:bg-white/20" />
-          <div className="h-20 rounded bg-ink-100 dark:bg-white/10" />
+      <div
+        className="h-[calc(100dvh-4rem)] overflow-hidden bg-patrika-paper text-patrika-ink dark:bg-patrika-dark dark:text-white"
+        aria-busy="true"
+        aria-label="Loading feed"
+      >
+        <div className="relative mx-auto flex h-full max-w-md flex-col justify-end overflow-hidden border-x border-patrika-line bg-white px-5 pb-28 pt-16 dark:border-white/10 dark:bg-patrika-dark-surface md:pb-8">
+          <div className="skeleton-shimmer absolute inset-0" />
+          <div className="relative z-10 space-y-3.5">
+            <div className="flex items-center gap-2">
+              <div className="h-6 w-24 rounded-full bg-white/70 dark:bg-white/20" />
+              <div className="h-4 w-16 rounded-full bg-white/50 dark:bg-white/15" />
+            </div>
+            <div className="h-8 w-11/12 rounded-md bg-white/80 dark:bg-white/25" />
+            <div className="h-8 w-3/4 rounded-md bg-white/70 dark:bg-white/20" />
+            <div className="space-y-2 pt-1">
+              <div className="h-4 w-full rounded bg-white/60 dark:bg-white/15" />
+              <div className="h-4 w-10/12 rounded bg-white/50 dark:bg-white/15" />
+              <div className="h-4 w-2/3 rounded bg-white/40 dark:bg-white/10" />
+            </div>
+            <div className="flex items-center justify-between border-t border-black/10 pt-3.5 dark:border-white/15">
+              <div className="h-3.5 w-28 rounded bg-white/60 dark:bg-white/15" />
+              <div className="flex gap-2">
+                <div className="h-10 w-10 rounded-full bg-white/60 dark:bg-white/15" />
+                <div className="h-10 w-10 rounded-full bg-white/60 dark:bg-white/15" />
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -359,7 +383,7 @@ export default function Feed() {
       {/* Floating day pill + refresh action */}
       <div className="pointer-events-none fixed left-1/2 top-[4.6rem] z-20 flex w-full max-w-md -translate-x-1/2 items-center justify-between px-4">
         {currentDayLabel ? (
-          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/50 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-md">
+          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
             <Calendar className="h-3.5 w-3.5 text-patrika-marigold" aria-hidden="true" />
             <span>{currentDayLabel}</span>
           </div>
@@ -372,7 +396,7 @@ export default function Feed() {
           onClick={() => loadFeed({ refresh: true })}
           disabled={refreshing}
           aria-label="Refresh feed"
-          className="pointer-events-auto tap-target rounded-full border border-white/20 bg-black/50 text-white backdrop-blur-md transition active:scale-95 hover:bg-black/70 disabled:opacity-60"
+          className="pointer-events-auto tap-target rounded-full border border-white/20 bg-black/60 text-white backdrop-blur-sm transition active:scale-95 hover:bg-black/75 disabled:opacity-60"
         >
           <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
         </button>
@@ -394,12 +418,12 @@ export default function Feed() {
             className="reel-card relative mx-auto flex h-[calc(100dvh-4rem)] max-w-md shrink-0 snap-start snap-always flex-col justify-end overflow-hidden border-x border-patrika-line bg-patrika-dark px-5 pb-28 pt-16 shadow-sm dark:border-white/10 md:pb-8"
           >
             <div className="absolute inset-0 bg-gradient-to-br from-patrika-navy via-patrika-dark-surface to-patrika-marigold" />
-            {article.imageUrl && index <= maxVisitedIndex + 3 && index >= activeIndex - 2 ? (
+            {article.imageUrl && index <= Math.max(maxVisitedIndex, activeIndex) + 4 && index >= activeIndex - 5 ? (
               <img
                 src={article.imageUrl}
                 alt={`${article.title} image`}
-                loading={index <= 1 ? "eager" : "lazy"}
-                fetchPriority={index === 0 ? "high" : "low"}
+                loading={index <= activeIndex + 2 ? "eager" : "lazy"}
+                fetchPriority={index <= activeIndex + 1 ? "high" : "low"}
                 decoding="async"
                 referrerPolicy="no-referrer"
                 onError={(event) => {
@@ -468,6 +492,22 @@ export default function Feed() {
             </div>
           </section>
         ))}
+
+        {loadingMore && (
+          <section
+            className="reel-card relative mx-auto flex h-[calc(100dvh-4rem)] max-w-md shrink-0 snap-start snap-always flex-col justify-end overflow-hidden border-x border-patrika-line bg-patrika-dark px-5 pb-28 pt-16 dark:border-white/10 md:pb-8"
+            aria-busy="true"
+            aria-label="Loading more stories"
+          >
+            <div className="skeleton-shimmer absolute inset-0" />
+            <div className="relative z-10 space-y-3">
+              <div className="h-5 w-24 rounded-full bg-white/30" />
+              <div className="h-7 w-10/12 rounded bg-white/35" />
+              <div className="h-4 w-full rounded bg-white/20" />
+              <div className="h-4 w-2/3 rounded bg-white/15" />
+            </div>
+          </section>
+        )}
 
         {/* End of archive card when no more days are available */}
         {!hasMore && (

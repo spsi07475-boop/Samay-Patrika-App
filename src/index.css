@@ -102,21 +102,69 @@ body {
   .reels-feed {
     -webkit-overflow-scrolling: touch;
     scroll-snap-type: y mandatory;
+    overscroll-behavior-y: contain;
     touch-action: pan-y;
     will-change: scroll-position;
-    transform: translateZ(0);
+    transform: translate3d(0, 0, 0);
   }
 
   .reel-card {
     contain: layout paint style;
     scroll-snap-align: start;
     scroll-snap-stop: always;
-    transform: translateZ(0);
+    transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
   }
 
   .reel-image {
-    transform: translateZ(0);
+    transform: translate3d(0, 0, 0);
     backface-visibility: hidden;
+    will-change: opacity;
+  }
+
+  .skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+    background: #eceae6;
+  }
+
+  .dark .skeleton-shimmer {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .skeleton-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translate3d(-100%, 0, 0);
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.65) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+    animation: sp-shimmer 1.35s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .dark .skeleton-shimmer::after {
+    background: linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0) 0%,
+      rgba(255, 255, 255, 0.14) 50%,
+      rgba(255, 255, 255, 0) 100%
+    );
+  }
+
+  @keyframes sp-shimmer {
+    100% {
+      transform: translate3d(100%, 0, 0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton-shimmer::after {
+      animation: none;
+    }
   }
 }

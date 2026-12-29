@@ -290,44 +290,59 @@ export function warmBackend() {
     });
 }
 
+const _inFlightGets = new Map();
+
+function dedupedGet(key, fn) {
+  if (_inFlightGets.has(key)) return _inFlightGets.get(key);
+  const promise = fn().finally(() => {
+    _inFlightGets.delete(key);
+  });
+  _inFlightGets.set(key, promise);
+  return promise;
+}
+
 export async function getLiveStatus() {
-  return apiFetch("/api/v1/news/live-status");
+  return dedupedGet("live-status", () => apiFetch("/api/v1/news/live-status"));
 }
 
 export async function getHomepage() {
   const language = getReaderLanguage();
-  const data = await apiFetch(`/api/v1/news/homepage?language=${language}`, {
-    timeoutMs: 18000,
-    retries: 1,
-    retryDelayMs: 1200,
-    timeoutMessage: "The news server is still preparing the latest stories. Please try again.",
+  return dedupedGet(`homepage:${language}`, async () => {
+    const data = await apiFetch(`/api/v1/news/homepage?language=${language}`, {
+      timeoutMs: 12000,
+      retries: 1,
+      retryDelayMs: 800,
+      timeoutMessage: "The news server is still preparing the latest stories. Please try again.",
+    });
+    const adapted = {
+      breaking: (data.breaking || []).map(adapt),
+      latest:   (data.latest   || []).map(adapt),
+    };
+    writeNewsCache(languageCacheKey(HOMEPAGE_CACHE_KEY), adapted);
+    return adapted;
   });
-  const adapted = {
-    breaking: (data.breaking || []).map(adapt),
-    latest:   (data.latest   || []).map(adapt),
-  };
-  writeNewsCache(languageCacheKey(HOMEPAGE_CACHE_KEY), adapted);
-  return adapted;
 }
 
 export async function getNewsPage(page = 1, pageSize = 40) {
   const language = getReaderLanguage();
-  const data = await apiFetch(`/api/v1/news/?page=${page}&page_size=${pageSize}&language=${language}`, {
-    timeoutMs: 18000,
-    retries: 1,
-    retryDelayMs: 1200,
-    timeoutMessage: "The news server is still preparing the latest stories. Please try again.",
+  return dedupedGet(`news:${language}:${page}:${pageSize}`, async () => {
+    const data = await apiFetch(`/api/v1/news/?page=${page}&page_size=${pageSize}&language=${language}`, {
+      timeoutMs: 12000,
+      retries: 1,
+      retryDelayMs: 800,
+      timeoutMessage: "The news server is still preparing the latest stories. Please try again.",
+    });
+    const adaptedItems = (data.items || []).map(adapt);
+    if (page === 1 && adaptedItems.length && pageSize >= 20) {
+      writeNewsCache(languageCacheKey(LATEST_CACHE_KEY), adaptedItems);
+    }
+    return {
+      page: data.page || page,
+      pageSize: data.page_size || pageSize,
+      total: data.total || 0,
+      items: adaptedItems,
+    };
   });
-  const adaptedItems = (data.items || []).map(adapt);
-  if (page === 1 && adaptedItems.length && pageSize >= 20) {
-    writeNewsCache(languageCacheKey(LATEST_CACHE_KEY), adaptedItems);
-  }
-  return {
-    page: data.page || page,
-    pageSize: data.page_size || pageSize,
-    total: data.total || 0,
-    items: adaptedItems,
-  };
 }
 
 export async function getLatestNews() {

@@ -40,15 +40,31 @@ export default function Home() {
   const [lastStatus, setLastStatus] = useState({ latestUpdatedAt: null, breakingCount: 0, totalArticles: null });
 
   const loadNews = useCallback(async ({ refresh = false } = {}) => {
+    const hasCache = Boolean(getCachedHomepage());
     if (refresh) {
       setRefreshing(true);
-    } else if (!getCachedHomepage()) {
+    } else if (!hasCache) {
       setLoading(true);
     }
     setError("");
 
+    let paintedFast = false;
+    const fastPromise = !refresh && !hasCache
+      ? getNewsPage(1, 10)
+          .then((fastData) => {
+            if (fastData?.items?.length && !paintedFast) {
+              paintedFast = true;
+              setRawBreaking(fastData.items.filter((item) => item.isBreaking));
+              setRawLatest(fastData.items);
+              setLoading(false);
+            }
+          })
+          .catch(() => {})
+      : null;
+
     try {
       const homepageData = await getHomepage();
+      paintedFast = true;
       const homepageLatest = homepageData?.latest || [];
       const homepageBreaking = homepageData?.breaking || homepageLatest.filter((item) => item.isBreaking);
       setRawBreaking(homepageBreaking);
@@ -241,6 +257,11 @@ export default function Home() {
               <NewsCard key={article.id} article={article} />
             ))}
           </div>
+          {loadingMore ? (
+            <div className="pt-2">
+              <SkeletonLoader compact />
+            </div>
+          ) : null}
           {hasMore ? (
             <div className="flex justify-center pt-2">
               <button
