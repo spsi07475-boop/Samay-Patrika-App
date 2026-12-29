@@ -380,17 +380,8 @@ export default function Feed() {
 
   return (
     <div className="relative bg-patrika-paper dark:bg-patrika-dark">
-      {/* Floating day pill + refresh action */}
-      <div className="pointer-events-none fixed left-1/2 top-[4.6rem] z-20 flex w-full max-w-md -translate-x-1/2 items-center justify-between px-4">
-        {currentDayLabel ? (
-          <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/60 px-3 py-1.5 text-xs font-bold text-white backdrop-blur-sm">
-            <Calendar className="h-3.5 w-3.5 text-patrika-marigold" aria-hidden="true" />
-            <span>{currentDayLabel}</span>
-          </div>
-        ) : (
-          <span />
-        )}
-
+      {/* Floating refresh action */}
+      <div className="pointer-events-none fixed left-1/2 top-[4.6rem] z-20 flex w-full max-w-md -translate-x-1/2 items-center justify-end px-4">
         <button
           type="button"
           onClick={() => loadFeed({ refresh: true })}
@@ -468,14 +459,9 @@ export default function Feed() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between gap-3 border-t border-white/15 pt-3.5">
-                <span className="truncate text-xs font-semibold text-white/65">
-                  {article.sourceName || ""}
-                </span>
-                <div className="flex shrink-0 items-center gap-2">
-                  <BookmarkButton article={article} />
-                  <ShareButton article={article} />
-                </div>
+              <div className="flex items-center justify-end gap-2 border-t border-white/15 pt-3.5">
+                <BookmarkButton article={article} />
+                <ShareButton article={article} />
               </div>
 
               {index < feedItems.length - 1 ? (

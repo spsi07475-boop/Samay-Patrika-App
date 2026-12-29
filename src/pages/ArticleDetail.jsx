@@ -65,7 +65,12 @@ export default function ArticleDetail() {
       ? `${initialArticle.title} | ${APP_NAME}`
       : `${APP_NAME} | Story`;
 
-    if (initialArticle?.content) {
+    const hasKnText = (val) => /[\u0c80-\u0cff]/.test(String(val || ""));
+    const missingKnBody =
+      initialArticle?.language === "kn" &&
+      (!hasKnText(initialArticle.summary) || !hasKnText(initialArticle.content));
+
+    if (initialArticle?.content && !missingKnBody) {
       setLoading(false);
       return;
     }

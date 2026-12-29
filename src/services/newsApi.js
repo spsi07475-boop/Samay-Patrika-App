@@ -108,23 +108,30 @@ function adapt(a) {
     hasKannadaScript(a.title || a.raw_title);
   const preferKn = readerLanguage === "kn" && isKannada;
 
+  const knContentCandidate = [a.content_kn, a.raw_content, a.content].find(hasKannadaScript) || "";
+  const knSummaryCandidate =
+    [a.summary_kn, a.summary].find(hasKannadaScript) ||
+    (knContentCandidate
+      ? `${knContentCandidate.trim().slice(0, 260).replace(/\s+\S*$/, "")}…`
+      : "");
+
   return {
     id:          String(a.id || a.slug || Math.random()),
     slug:        a.slug        || null,
     title:       sanitizeArticleText(
       (preferKn
-        ? (a.title_kn || a.title || a.raw_title || a.title_en)
+        ? ([a.title_kn, a.title, a.raw_title].find(hasKannadaScript) || a.title_kn || a.title || a.raw_title || a.title_en)
         : (a.title || a.title_en || a.title_kn || a.raw_title)) || "Untitled"
     ),
     summary:     sanitizeArticleText(
       (preferKn
-        ? (a.summary_kn || a.summary || a.summary_en)
+        ? (knSummaryCandidate || a.summary_kn || a.summary || a.summary_en)
         : (a.summary || a.summary_en || a.summary_kn)) || "",
       { maxLength: 900 }
     ),
     content:     sanitizeArticleText(
       (preferKn
-        ? (a.content_kn || a.content || a.raw_content || a.content_en)
+        ? (knContentCandidate || a.content_kn || a.content || a.raw_content || a.content_en)
         : (a.content || a.content_en || a.content_kn || a.raw_content)) || "",
       { preserveParagraphs: true }
     ),
