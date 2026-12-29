@@ -137,20 +137,6 @@ export default function ArticleDetail() {
               <span>{article.language === "kn" ? "ಕನ್ನಡ" : "English"}</span>
             </div>
 
-            {/* Tags */}
-            {article.tags && article.tags.length > 0 ? (
-              <div className="mt-4 flex flex-wrap gap-2">
-                {article.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="rounded-full border border-patrika-line px-3 py-1 text-xs font-semibold text-patrika-muted dark:border-white/15 dark:text-white/70"
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-
             {/* Summary */}
             <p className="mt-6 text-lg leading-8 text-patrika-muted [overflow-wrap:anywhere] dark:text-white/80">
               {article.summary}
