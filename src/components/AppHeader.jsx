@@ -1,8 +1,8 @@
-import { Bookmark, Clapperboard, Grid3X3, Home, Info, Moon, Search, Settings, Sun, Shield } from "lucide-react";
+import { Bookmark, Clapperboard, Grid3X3, Home, Info, Search, Settings, Shield } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { APP_NAME } from "../constants";
 
-export default function AppHeader({ theme, onToggleTheme }) {
+export default function AppHeader() {
   const isAdmin = import.meta.env.VITE_APP_MODE === "admin";
 
   const DESKTOP_NAV = isAdmin
@@ -65,14 +65,6 @@ export default function AppHeader({ theme, onToggleTheme }) {
           >
             <Bookmark className="h-5 w-5" aria-hidden="true" />
           </NavLink>
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-            className="tap-target border border-patrika-line bg-white text-patrika-navy hover:border-patrika-marigold hover:text-patrika-marigold dark:border-white/15 dark:bg-white/10 dark:text-white"
-          >
-            {theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-          </button>
         </div>
       </div>
     </header>

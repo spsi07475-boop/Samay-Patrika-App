@@ -22,7 +22,7 @@ export default function About() {
           The app is designed for a clean, distraction-free reading experience with quick summaries and full story views.
         </p>
         <p className="mt-4 text-base leading-7 text-patrika-muted dark:text-white/70">
-          Samaya Patrika stores only local preferences such as bookmarks and theme selection, keeping your reading private and secure.
+          Samaya Patrika stores only local preferences such as bookmarks and language selection, keeping your reading private and secure.
         </p>
         <Link
           to="/"

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { APP_VERSION, checkForAppUpdate } from "../services/appUpdate";
 import AppUpdateDialog from "../components/AppUpdateDialog";
 
-export default function Settings({ theme, onToggleTheme }) {
+export default function Settings() {
   const [language, setLanguage] = useState(getReaderLanguage());
   const [update, setUpdate] = useState(null);
   const [updateState, setUpdateState] = useState("idle");
@@ -97,42 +97,12 @@ export default function Settings({ theme, onToggleTheme }) {
           </div>
         </section>
         <section className="editorial-panel p-5">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="text-lg font-bold text-patrika-ink dark:text-white">Dark blue mode</h2>
-              <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">
-                Switch the app to a deep navy reading theme.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              aria-pressed={theme === "dark"}
-              className={`relative inline-flex h-8 w-16 items-center rounded-full border px-1 transition ${
-                theme === "dark"
-                  ? "border-patrika-navy bg-patrika-navy dark:border-white dark:bg-white"
-                  : "border-patrika-line bg-patrika-muted-surface dark:border-white/20 dark:bg-white/10"
-              }`}
-            >
-              <span
-                className={`grid h-6 w-6 place-items-center rounded-full bg-white text-patrika-navy shadow-sm transition dark:bg-patrika-navy dark:text-white ${
-                  theme === "dark" ? "translate-x-8" : "translate-x-0"
-                }`}
-              >
-                {theme === "dark" ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-              </span>
-              <span className="sr-only">{theme === "dark" ? "Turn off dark mode" : "Turn on dark mode"}</span>
-            </button>
-          </div>
-        </section>
-
-        <section className="editorial-panel p-5">
           <div className="flex gap-4">
             <Newspaper className="mt-1 h-5 w-5 text-patrika-marigold" aria-hidden="true" />
             <div>
               <h2 className="text-lg font-bold text-patrika-ink dark:text-white">Reading experience</h2>
               <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">
-                Browse concise stories, save favorites, and switch between light and dark reading modes.
+                Browse concise stories and save favorites in a focused dark reading experience.
               </p>
             </div>
           </div>
@@ -144,7 +114,7 @@ export default function Settings({ theme, onToggleTheme }) {
             <div>
               <h2 className="text-lg font-bold text-patrika-ink dark:text-white">Privacy</h2>
               <p className="mt-1 text-sm leading-6 text-patrika-muted dark:text-white/70">
-                Samaya Patrika stores bookmarks and theme preference in your browser only.
+                Samaya Patrika stores bookmarks and language preferences on your device only.
               </p>
             </div>
           </div>

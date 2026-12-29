@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -23,7 +23,7 @@ body {
   min-height: 100dvh;
   margin: 0;
   overflow-x: hidden;
-  background: #faf9f8;
+  background: #00112e;
 }
 
 #root {
@@ -31,7 +31,7 @@ body {
 }
 
 #root > div {
-  background: #faf9f8;
+  background: #00112e;
 }
 
 .dark body {
