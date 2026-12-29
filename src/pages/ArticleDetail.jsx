@@ -37,7 +37,12 @@ export default function ArticleDetail() {
       if (slug && !/^[0-9]+$/.test(slug)) {
         // id looks like a slug string, so use the slug endpoint.
         const full = await getArticleBySlug(slug);
-        setArticle(full);
+        const mergedImage = full.imageUrl || initialArticle?.imageUrl || "";
+        if (mergedImage !== article?.imageUrl) setImageFailed(false);
+        setArticle({
+          ...full,
+          imageUrl: mergedImage,
+        });
       } else {
         // Fall back: scan the latest news list by id
         const data = await getLatestNews();
@@ -106,6 +111,8 @@ export default function ArticleDetail() {
             <img
               src={article.imageUrl}
               alt={`${article.title} image`}
+              loading="eager"
+              fetchPriority="high"
               decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setImageFailed(true)}

@@ -22,7 +22,7 @@ export default function NewsCard({ article, featured = false, eager = false }) {
     >
       {hasImage ? (
         <Link
-          to={`/article/${encodeURIComponent(article.id)}`}
+          to={`/article/${encodeURIComponent(article.slug || article.id)}`}
           state={{ article }}
           className="block overflow-hidden"
           aria-label={`Read summary: ${article.title}`}
@@ -65,7 +65,7 @@ export default function NewsCard({ article, featured = false, eager = false }) {
           ) : null}
         </div>
 
-        <Link to={`/article/${encodeURIComponent(article.id)}`} state={{ article }} className="mt-3 block min-w-0">
+        <Link to={`/article/${encodeURIComponent(article.slug || article.id)}`} state={{ article }} className="mt-3 block min-w-0">
           <h2
             className={`font-editorial font-bold leading-snug text-patrika-ink transition-colors duration-150 [overflow-wrap:anywhere] group-hover:text-patrika-marigold dark:text-white ${
               featured ? "text-2xl sm:text-3xl" : "text-xl sm:text-2xl"

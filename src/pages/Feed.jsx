@@ -1,5 +1,6 @@
 import { ArrowUp, Calendar, ChevronDown, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import BookmarkButton from "../components/BookmarkButton";
 import EmptyState from "../components/EmptyState";
 import ErrorState from "../components/ErrorState";
@@ -62,6 +63,7 @@ function sortAndDedupeByDay(list) {
 }
 
 export default function Feed() {
+  const navigate = useNavigate();
   const cachedArticles = getCachedLatestNews();
   const [articles, setArticles] = useState(() => sortAndDedupeByDay(cachedArticles || []));
   const [loading, setLoading] = useState(!cachedArticles?.length);
@@ -339,6 +341,7 @@ export default function Feed() {
         startX: touch.clientX,
         startTime: Date.now(),
         deltaY: 0,
+        moved: false,
         axisLocked: null,
       };
     };
@@ -349,6 +352,10 @@ export default function Feed() {
       const touch = event.touches[0];
       const dy = touch.clientY - st.startY;
       const dx = touch.clientX - st.startX;
+
+      if (Math.abs(dy) > 10 || Math.abs(dx) > 10) {
+        st.moved = true;
+      }
 
       if (!st.axisLocked) {
         if (Math.abs(dy) < 6 && Math.abs(dx) < 6) return;
@@ -604,12 +611,34 @@ export default function Feed() {
             </span>
           </div>
 
-          <div className="space-y-2">
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              if (dragStateRef.current.moved) return;
+              navigate(`/article/${encodeURIComponent(article.slug || article.id)}`, {
+                state: { article },
+              });
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                navigate(`/article/${encodeURIComponent(article.slug || article.id)}`, {
+                  state: { article },
+                });
+              }
+            }}
+            className="cursor-pointer space-y-2 rounded-xl transition active:opacity-85"
+            aria-label={`Open full article: ${article.title}`}
+          >
             <h1 className="font-editorial text-2xl font-black leading-tight text-white [overflow-wrap:anywhere] sm:text-3xl">
               {article.title}
             </h1>
             <p className="text-[15px] font-medium leading-6 text-white/85 [overflow-wrap:anywhere]">
               {article.summary}
+            </p>
+            <p className="pt-0.5 text-xs font-bold uppercase tracking-wide text-patrika-marigold">
+              {isKannadaMode ? "ಪೂರ್ಣ ಸುದ್ದಿ ಓದಿ →" : "Read full story →"}
             </p>
           </div>
 
