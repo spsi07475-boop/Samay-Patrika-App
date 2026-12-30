@@ -1,5 +1,5 @@
 import { Download, ExternalLink, RefreshCw, ShieldAlert, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   downloadAndInstallUpdate,
   installDownloadedUpdate,
@@ -18,9 +18,21 @@ export default function AppUpdateDialog({ update, onDismiss }) {
   const [errorMessage, setErrorMessage] = useState("");
   const canInstallInApp = isNativeAndroidUpdaterAvailable();
 
-  if (!update?.available) return null;
-
   const isBusy = status === "downloading";
+
+  useEffect(() => {
+    if (!update?.available) return undefined;
+    const handleBack = (event) => {
+      event.preventDefault();
+      if (!isBusy) {
+        onDismiss?.();
+      }
+    };
+    window.addEventListener("samaya:back", handleBack);
+    return () => window.removeEventListener("samaya:back", handleBack);
+  }, [update?.available, isBusy, onDismiss]);
+
+  if (!update?.available) return null;
 
   const handleUpdate = async () => {
     setErrorMessage("");

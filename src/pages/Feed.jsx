@@ -11,6 +11,11 @@ import { getCachedLatestNews, getLatestNews, getLiveStatus, getNewsPage } from "
 const INITIAL_FAST_PAGE_SIZE = 10;
 const PAGE_SIZE = 40;
 const LOAD_MORE_THRESHOLD = 4;
+const FEED_STALE_MS = 2 * 60 * 1000;
+
+// Module-level session snapshot so returning from an article or another tab
+// resumes the feed at the exact card and loaded pages the reader left off on.
+let feedSession = null;
 
 function getArticleTimestamp(article) {
   const raw = article?.publishedAt || article?.uploadedAt || article?.originalPublishedAt;
@@ -62,54 +67,241 @@ function sortAndDedupeByDay(list) {
   return unique.sort((a, b) => getArticleTimestamp(b) - getArticleTimestamp(a));
 }
 
+function mergeAndSortArticles(existing, incoming) {
+  const byId = new Map();
+  for (const item of existing || []) {
+    if (item && item.id) byId.set(item.id, item);
+  }
+  for (const item of incoming || []) {
+    if (item && item.id) byId.set(item.id, item);
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => getArticleTimestamp(b) - getArticleTimestamp(a)
+  );
+}
+
+function resolveArticleIndex(articles, session) {
+  if (!articles.length) return 0;
+  if (session?.activeArticleId) {
+    const byId = articles.findIndex((item) => item?.id === session.activeArticleId);
+    if (byId >= 0) return byId;
+  }
+  if (session?.activeArticleSlug) {
+    const bySlug = articles.findIndex((item) => item?.slug && item.slug === session.activeArticleSlug);
+    if (bySlug >= 0) return bySlug;
+  }
+  if (session?.onEndCard && !session?.hasMore) {
+    return articles.length;
+  }
+  return Math.max(0, Math.min(articles.length - 1, session?.activeIndex || 0));
+}
+
 export default function Feed() {
   const navigate = useNavigate();
-  const cachedArticles = getCachedLatestNews();
-  const [articles, setArticles] = useState(() => sortAndDedupeByDay(cachedArticles || []));
-  const [loading, setLoading] = useState(!cachedArticles?.length);
+  const [bootState] = useState(() => {
+    const language = getReaderLanguage();
+    if (feedSession && feedSession.language === language && feedSession.articles.length > 0) {
+      const restoredIndex = resolveArticleIndex(feedSession.articles, feedSession);
+      return {
+        restored: true,
+        language,
+        articles: feedSession.articles,
+        page: feedSession.page || 1,
+        hasMore: Boolean(feedSession.hasMore),
+        total: feedSession.total ?? null,
+        activeIndex: restoredIndex,
+        maxVisitedIndex: Math.max(feedSession.maxVisitedIndex || 0, restoredIndex),
+        lastStatus: feedSession.lastStatus || {
+          latestUpdatedAt: null,
+          breakingCount: 0,
+          totalArticles: null,
+        },
+        lastFetchedAt: feedSession.lastFetchedAt || 0,
+      };
+    }
+    const cached = sortAndDedupeByDay(getCachedLatestNews() || []);
+    return {
+      restored: false,
+      language,
+      articles: cached,
+      page: 1,
+      hasMore: true,
+      total: null,
+      activeIndex: 0,
+      maxVisitedIndex: 0,
+      lastStatus: { latestUpdatedAt: null, breakingCount: 0, totalArticles: null },
+      lastFetchedAt: 0,
+    };
+  });
+
+  const [articles, setArticles] = useState(bootState.articles);
+  const [loading, setLoading] = useState(!bootState.articles.length);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore, setHasMore] = useState(true);
-  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(bootState.hasMore);
+  const [page, setPage] = useState(bootState.page);
   const [error, setError] = useState("");
-  const [readerLanguage, setReaderLanguage] = useState(getReaderLanguage());
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [maxVisitedIndex, setMaxVisitedIndex] = useState(0);
-  const [lastStatus, setLastStatus] = useState({ latestUpdatedAt: null, breakingCount: 0, totalArticles: null });
+  const [readerLanguage, setReaderLanguage] = useState(bootState.language);
+  const [activeIndex, setActiveIndex] = useState(bootState.activeIndex);
+  const [maxVisitedIndex, setMaxVisitedIndex] = useState(bootState.maxVisitedIndex);
+  const [lastStatus, setLastStatus] = useState(bootState.lastStatus);
 
   const containerRef = useRef(null);
+  const trackRef = useRef(null);
   const sectionRefs = useRef([]);
-  const activeIndexRef = useRef(0);
+  const articlesRef = useRef(bootState.articles);
+  const pageRef = useRef(bootState.page);
+  const hasMoreRef = useRef(bootState.hasMore);
+  const readerLanguageRef = useRef(bootState.language);
+  const activeIndexRef = useRef(bootState.activeIndex);
+  const maxVisitedIndexRef = useRef(bootState.maxVisitedIndex);
+  const lastStatusRef = useRef(bootState.lastStatus);
+  const lastFetchedAtRef = useRef(bootState.lastFetchedAt);
   const scrollRafRef = useRef(null);
+  const stepTimeoutRef = useRef(null);
   const loadingMoreRef = useRef(false);
-  const totalRef = useRef(null);
+  const totalRef = useRef(bootState.total);
+  const requestSeqRef = useRef(0);
 
   const isKannadaMode = readerLanguage === "kn";
 
-  const loadFeed = useCallback(async ({ refresh = false } = {}) => {
+  const applyTrackOffset = useCallback((offsetPx, animate) => {
+    const track = trackRef.current;
+    if (!track) return;
+    track.style.transition = animate
+      ? "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)"
+      : "none";
+    track.style.transform = `translate3d(0, ${offsetPx}px, 0)`;
+  }, []);
+
+  const persistSession = useCallback((overrides = {}) => {
+    const nextArticles = overrides.articles ?? articlesRef.current;
+    const nextIndex = overrides.activeIndex ?? activeIndexRef.current;
+    const onEndCard = nextArticles.length > 0 && nextIndex >= nextArticles.length;
+    const currentArticle = !onEndCard && nextArticles.length > 0
+      ? nextArticles[Math.max(0, Math.min(nextArticles.length - 1, nextIndex))] || null
+      : null;
+
+    feedSession = {
+      language: overrides.language ?? readerLanguageRef.current,
+      articles: nextArticles,
+      page: overrides.page ?? pageRef.current,
+      hasMore: overrides.hasMore ?? hasMoreRef.current,
+      total: overrides.total ?? totalRef.current,
+      activeIndex: nextIndex,
+      activeArticleId: currentArticle?.id ?? null,
+      activeArticleSlug: currentArticle?.slug ?? null,
+      onEndCard,
+      maxVisitedIndex: overrides.maxVisitedIndex ?? maxVisitedIndexRef.current,
+      lastStatus: overrides.lastStatus ?? lastStatusRef.current,
+      lastFetchedAt: overrides.lastFetchedAt ?? lastFetchedAtRef.current,
+    };
+  }, []);
+
+  useEffect(() => {
+    articlesRef.current = articles;
+    pageRef.current = page;
+    hasMoreRef.current = hasMore;
+    readerLanguageRef.current = readerLanguage;
+    activeIndexRef.current = activeIndex;
+    maxVisitedIndexRef.current = maxVisitedIndex;
+    lastStatusRef.current = lastStatus;
+    persistSession();
+  }, [articles, page, hasMore, readerLanguage, activeIndex, maxVisitedIndex, lastStatus, persistSession]);
+
+  const applyMergedUpdate = useCallback(
+    (incomingItems, total, { replace = false } = {}) => {
+      const prevArticles = articlesRef.current;
+      const prevIndex = activeIndexRef.current;
+      const wasOnEndCard = prevArticles.length > 0 && prevIndex >= prevArticles.length;
+      const prevArticle = !wasOnEndCard ? prevArticles[prevIndex] || null : null;
+
+      const nextArticles = replace
+        ? sortAndDedupeByDay(incomingItems || [])
+        : mergeAndSortArticles(prevArticles, incomingItems || []);
+
+      const nextTotal = total ?? (replace ? null : totalRef.current);
+      totalRef.current = nextTotal;
+
+      const nextHasMore =
+        nextTotal != null
+          ? nextArticles.length < nextTotal
+          : !replace && prevArticles.length > (incomingItems?.length || 0)
+            ? hasMoreRef.current
+            : (incomingItems?.length || 0) >= PAGE_SIZE;
+
+      let nextIndex = 0;
+      if (!replace) {
+        if (prevArticle?.id) {
+          const byId = nextArticles.findIndex((item) => item?.id === prevArticle.id);
+          if (byId >= 0) {
+            nextIndex = byId;
+          } else if (prevArticle.slug) {
+            const bySlug = nextArticles.findIndex((item) => item?.slug && item.slug === prevArticle.slug);
+            nextIndex = bySlug >= 0 ? bySlug : Math.max(0, Math.min(nextArticles.length - 1, prevIndex));
+          } else {
+            nextIndex = Math.max(0, Math.min(nextArticles.length - 1, prevIndex));
+          }
+        } else if (wasOnEndCard) {
+          nextIndex = nextHasMore ? Math.max(0, nextArticles.length - 1) : nextArticles.length;
+        }
+      }
+
+      const nextPage = replace ? 1 : Math.max(pageRef.current, 1);
+      const nextMaxVisited = replace
+        ? 0
+        : Math.max(maxVisitedIndexRef.current, nextIndex);
+      const now = Date.now();
+
+      articlesRef.current = nextArticles;
+      pageRef.current = nextPage;
+      hasMoreRef.current = nextHasMore;
+      activeIndexRef.current = nextIndex;
+      maxVisitedIndexRef.current = nextMaxVisited;
+      lastFetchedAtRef.current = now;
+
+      setArticles(nextArticles);
+      setPage(nextPage);
+      setHasMore(nextHasMore);
+      setActiveIndex(nextIndex);
+      setMaxVisitedIndex(nextMaxVisited);
+
+      persistSession({
+        articles: nextArticles,
+        page: nextPage,
+        hasMore: nextHasMore,
+        total: nextTotal,
+        activeIndex: nextIndex,
+        maxVisitedIndex: nextMaxVisited,
+        lastFetchedAt: now,
+      });
+    },
+    [persistSession]
+  );
+
+  const loadFeed = useCallback(async ({ refresh = false, preservePosition = false } = {}) => {
+    const reqSeq = ++requestSeqRef.current;
+    const hasExisting = articlesRef.current.length > 0;
     const hasCache = Boolean(getCachedLatestNews()?.length);
+    const shouldMerge = !refresh && (preservePosition || hasExisting);
+
     if (refresh) setRefreshing(true);
-    else if (!hasCache) setLoading(true);
+    else if (!hasExisting && !hasCache) setLoading(true);
     setError("");
 
     try {
-      if (!refresh && !hasCache) {
+      if (!refresh && !hasExisting && !hasCache) {
         const fastPage = await getNewsPage(1, INITIAL_FAST_PAGE_SIZE);
+        if (reqSeq !== requestSeqRef.current) return;
         if (fastPage.items?.length) {
-          setArticles(sortAndDedupeByDay(fastPage.items));
+          applyMergedUpdate(fastPage.items, fastPage.total ?? null, { replace: false });
           setLoading(false);
         }
         getNewsPage(1, PAGE_SIZE)
           .then((fullPage) => {
+            if (reqSeq !== requestSeqRef.current) return;
             if (fullPage.items?.length) {
-              setArticles(sortAndDedupeByDay(fullPage.items));
-              setPage(1);
-              totalRef.current = fullPage.total ?? null;
-              setHasMore(
-                fullPage.total != null
-                  ? fullPage.items.length < fullPage.total
-                  : fullPage.items.length >= PAGE_SIZE
-              );
+              applyMergedUpdate(fullPage.items, fullPage.total ?? null, { replace: false });
             }
           })
           .catch(() => {
@@ -119,89 +311,119 @@ export default function Feed() {
       }
 
       const firstPage = await getNewsPage(1, PAGE_SIZE);
-      const sorted = sortAndDedupeByDay(firstPage.items || []);
-      setArticles(sorted);
-      setPage(1);
-      totalRef.current = firstPage.total ?? null;
-      setHasMore(
-        firstPage.total != null
-          ? (firstPage.items?.length || 0) < firstPage.total
-          : (firstPage.items?.length || 0) >= PAGE_SIZE
-      );
+      if (reqSeq !== requestSeqRef.current) return;
+
       if (refresh) {
-        activeIndexRef.current = 0;
-        setActiveIndex(0);
-        setMaxVisitedIndex(0);
+        applyMergedUpdate(firstPage.items || [], firstPage.total ?? null, { replace: true });
+        applyTrackOffset(0, false);
         containerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
         // Update offline cache
         getLatestNews().catch(() => {});
+      } else {
+        applyMergedUpdate(firstPage.items || [], firstPage.total ?? null, {
+          replace: !shouldMerge,
+        });
       }
     } catch (err) {
+      if (reqSeq !== requestSeqRef.current) return;
       setError(err.message || "Unable to load the feed.");
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (reqSeq === requestSeqRef.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, []);
+  }, [applyMergedUpdate, applyTrackOffset]);
 
   const loadNextPage = useCallback(async () => {
     if (loadingMoreRef.current || !hasMore || loading) return;
+    const reqSeq = requestSeqRef.current;
     loadingMoreRef.current = true;
     setLoadingMore(true);
 
     try {
       const nextPage = page + 1;
       const result = await getNewsPage(nextPage, PAGE_SIZE);
+      if (reqSeq !== requestSeqRef.current) return;
       const nextItems = result.items || [];
       totalRef.current = result.total ?? totalRef.current;
 
       if (!nextItems.length) {
+        hasMoreRef.current = false;
         setHasMore(false);
         return;
       }
 
-      let nextHasMore = hasMore;
-      setArticles((prev) => {
-        const merged = sortAndDedupeByDay([...prev, ...nextItems]);
-        if (merged.length === prev.length) {
-          nextHasMore = false;
-        } else if (totalRef.current != null && merged.length >= totalRef.current) {
-          nextHasMore = false;
-        } else if (nextItems.length < PAGE_SIZE) {
-          nextHasMore = false;
-        }
-        return merged;
-      });
-      if (!nextHasMore) setHasMore(false);
+      const prevArticles = articlesRef.current;
+      const merged = mergeAndSortArticles(prevArticles, nextItems);
+      let nextHasMore = hasMoreRef.current;
+      if (merged.length === prevArticles.length) {
+        nextHasMore = false;
+      } else if (totalRef.current != null && merged.length >= totalRef.current) {
+        nextHasMore = false;
+      } else if (nextItems.length < PAGE_SIZE) {
+        nextHasMore = false;
+      }
+
+      articlesRef.current = merged;
+      pageRef.current = nextPage;
+      hasMoreRef.current = nextHasMore;
+      setArticles(merged);
+      setHasMore(nextHasMore);
       setPage(nextPage);
+      persistSession({
+        articles: merged,
+        page: nextPage,
+        hasMore: nextHasMore,
+        total: totalRef.current,
+      });
     } catch {
       // Allow retrying naturally when user scrolls again
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
     }
-  }, [hasMore, loading, page]);
+  }, [hasMore, loading, page, persistSession]);
 
   useEffect(() => {
     document.title = `${APP_NAME} | Feed`;
-    loadFeed();
+    const isFreshSession =
+      bootState.restored &&
+      Date.now() - bootState.lastFetchedAt < FEED_STALE_MS;
+    if (!isFreshSession) {
+      loadFeed({ preservePosition: bootState.restored });
+    }
     const handleLanguageChange = () => {
+      feedSession = null;
+      requestSeqRef.current += 1;
       const nextLang = getReaderLanguage();
-      setReaderLanguage(nextLang);
-      const nextCached = getCachedLatestNews();
-      setArticles(sortAndDedupeByDay(nextCached || []));
-      setActiveIndex(0);
+      const nextCached = sortAndDedupeByDay(getCachedLatestNews() || []);
+      const nextStatus = { latestUpdatedAt: null, breakingCount: 0, totalArticles: null };
+
+      readerLanguageRef.current = nextLang;
+      articlesRef.current = nextCached;
+      pageRef.current = 1;
+      hasMoreRef.current = true;
+      totalRef.current = null;
       activeIndexRef.current = 0;
+      maxVisitedIndexRef.current = 0;
+      lastStatusRef.current = nextStatus;
+      lastFetchedAtRef.current = 0;
+
+      setReaderLanguage(nextLang);
+      setArticles(nextCached);
+      setActiveIndex(0);
       setMaxVisitedIndex(0);
       setHasMore(true);
       setPage(1);
-      setLoading(!nextCached?.length);
+      setLastStatus(nextStatus);
+      setLoading(!nextCached.length);
       containerRef.current?.scrollTo({ top: 0 });
-      loadFeed();
+      loadFeed({ refresh: false, preservePosition: false });
     };
     window.addEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
     return () => window.removeEventListener(LANGUAGE_CHANGE_EVENT, handleLanguageChange);
-  }, [loadFeed]);
+  }, [bootState, loadFeed]);
 
   useEffect(() => {
     sectionRefs.current = sectionRefs.current.slice(0, articles.length);
@@ -228,7 +450,7 @@ export default function Feed() {
           nextStatus.totalArticles !== lastStatus.totalArticles
         ) {
           setLastStatus(nextStatus);
-          loadFeed();
+          loadFeed({ preservePosition: true });
         }
       } catch (err) {
         if (import.meta.env.DEV) console.warn("Silent polling error:", err);
@@ -261,7 +483,6 @@ export default function Feed() {
   }, [articles, isKannadaMode]);
 
   const totalSlides = feedItems.length + (loadingMore || !hasMore ? 1 : 0);
-  const trackRef = useRef(null);
   const dragStateRef = useRef({
     active: false,
     startY: 0,
@@ -273,30 +494,26 @@ export default function Feed() {
   const wheelLockUntilRef = useRef(0);
   const snapLockUntilRef = useRef(0);
 
-  const applyTrackOffset = useCallback((offsetPx, animate) => {
-    const track = trackRef.current;
-    if (!track) return;
-    track.style.transition = animate
-      ? "transform 280ms cubic-bezier(0.22, 1, 0.36, 1)"
-      : "none";
-    track.style.transform = `translate3d(0, ${offsetPx}px, 0)`;
-  }, []);
-
   const scrollToArticle = useCallback(
     (targetIndex) => {
       const maxIdx = Math.max(0, totalSlides - 1);
       const nextIndex = Math.max(0, Math.min(maxIdx, targetIndex));
       if (nextIndex !== activeIndexRef.current) {
         activeIndexRef.current = nextIndex;
+        maxVisitedIndexRef.current = Math.max(maxVisitedIndexRef.current, nextIndex);
         setActiveIndex(nextIndex);
         setMaxVisitedIndex((prev) => (nextIndex > prev ? nextIndex : prev));
+        persistSession({
+          activeIndex: nextIndex,
+          maxVisitedIndex: maxVisitedIndexRef.current,
+        });
         if (hasMore && feedItems.length - nextIndex <= LOAD_MORE_THRESHOLD) {
           loadNextPage();
         }
       }
       applyTrackOffset(0, true);
     },
-    [applyTrackOffset, feedItems.length, hasMore, loadNextPage, totalSlides]
+    [applyTrackOffset, feedItems.length, hasMore, loadNextPage, persistSession, totalSlides]
   );
 
   const stepSlide = useCallback(
@@ -313,17 +530,26 @@ export default function Feed() {
       snapLockUntilRef.current = now + 290;
       const containerHeight = containerRef.current?.clientHeight || window.innerHeight;
       applyTrackOffset(direction > 0 ? -containerHeight : containerHeight, true);
-      window.setTimeout(() => {
+      if (stepTimeoutRef.current != null) {
+        window.clearTimeout(stepTimeoutRef.current);
+      }
+      stepTimeoutRef.current = window.setTimeout(() => {
+        stepTimeoutRef.current = null;
         activeIndexRef.current = target;
+        maxVisitedIndexRef.current = Math.max(maxVisitedIndexRef.current, target);
         setActiveIndex(target);
         setMaxVisitedIndex((prev) => (target > prev ? target : prev));
+        persistSession({
+          activeIndex: target,
+          maxVisitedIndex: maxVisitedIndexRef.current,
+        });
         applyTrackOffset(0, false);
         if (hasMore && feedItems.length - target <= LOAD_MORE_THRESHOLD) {
           loadNextPage();
         }
       }, 280);
     },
-    [applyTrackOffset, feedItems.length, hasMore, loadNextPage, totalSlides]
+    [applyTrackOffset, feedItems.length, hasMore, loadNextPage, persistSession, totalSlides]
   );
 
   useEffect(() => {
@@ -421,6 +647,9 @@ export default function Feed() {
     return () => {
       if (scrollRafRef.current != null) {
         window.cancelAnimationFrame(scrollRafRef.current);
+      }
+      if (stepTimeoutRef.current != null) {
+        window.clearTimeout(stepTimeoutRef.current);
       }
     };
   }, []);
@@ -616,6 +845,7 @@ export default function Feed() {
             tabIndex={0}
             onClick={() => {
               if (dragStateRef.current.moved) return;
+              persistSession({ activeIndex: slideIndex });
               navigate(`/article/${encodeURIComponent(article.slug || article.id)}`, {
                 state: { article },
               });
@@ -623,6 +853,7 @@ export default function Feed() {
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
+                persistSession({ activeIndex: slideIndex });
                 navigate(`/article/${encodeURIComponent(article.slug || article.id)}`, {
                   state: { article },
                 });

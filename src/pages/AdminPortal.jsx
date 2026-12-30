@@ -114,6 +114,16 @@ export default function AdminPortal() {
       });
   }, [authenticated]);
 
+  useEffect(() => {
+    if (!authenticated || tab === "news") return undefined;
+    const handleBack = (event) => {
+      event.preventDefault();
+      setTab("news");
+    };
+    window.addEventListener("samaya:back", handleBack);
+    return () => window.removeEventListener("samaya:back", handleBack);
+  }, [authenticated, tab]);
+
   if (!authenticated) {
     return (
       <AdminLogin

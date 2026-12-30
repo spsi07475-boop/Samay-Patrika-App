@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import AppHeader from "./components/AppHeader";
 import AppUpdateDialog from "./components/AppUpdateDialog";
 import BottomNav from "./components/BottomNav";
 import OfflineBanner from "./components/OfflineBanner";
+import { getReaderLanguage } from "./constants";
 import { useOnlineStatus } from "./hooks/useOnlineStatus";
 import { useTheme } from "./hooks/useTheme";
 import { usePushNotifications } from "./hooks/usePushNotifications";
@@ -12,6 +13,8 @@ import { warmBackend } from "./services/newsApi";
 import Feed from "./pages/Feed";
 import Home from "./pages/Home";
 import NotificationToast from "./components/NotificationToast";
+
+const scrollPositions = new Map();
 
 const isAdminMode = import.meta.env.VITE_APP_MODE === "admin";
 const AdminPortal = isAdminMode ? lazy(() => import("./pages/AdminPortal")) : null;
@@ -26,8 +29,96 @@ export default function App() {
   const isOnline = useOnlineStatus();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
+  const navigate = useNavigate();
+  const navigationType = useNavigationType();
   const { notification, dismissNotification, openNotification } = usePushNotifications();
   const [availableUpdate, setAvailableUpdate] = useState(null);
+  const navigateRef = useRef(navigate);
+  const pathnameRef = useRef(location.pathname);
+
+  useEffect(() => {
+    navigateRef.current = navigate;
+    pathnameRef.current = location.pathname;
+  }, [navigate, location.pathname]);
+
+  useEffect(() => {
+    const key = location.key;
+    const pathname = location.pathname;
+    const saveScroll = () => {
+      if (key && pathname !== "/feed") {
+        scrollPositions.set(key, window.scrollY || 0);
+      }
+    };
+    window.addEventListener("scroll", saveScroll, { passive: true });
+    return () => {
+      saveScroll();
+      window.removeEventListener("scroll", saveScroll);
+    };
+  }, [location.key, location.pathname]);
+
+  useEffect(() => {
+    if (location.pathname === "/feed") {
+      window.scrollTo(0, 0);
+      return undefined;
+    }
+    if (navigationType !== "POP") {
+      window.scrollTo(0, 0);
+      return undefined;
+    }
+    const targetY = scrollPositions.get(location.key) ?? 0;
+    let cancelled = false;
+    const cancel = () => {
+      cancelled = true;
+    };
+    const restore = () => {
+      if (!cancelled) window.scrollTo(0, targetY);
+    };
+    const raf1 = window.requestAnimationFrame(() => {
+      restore();
+      window.requestAnimationFrame(restore);
+    });
+    const timer = window.setTimeout(restore, 150);
+    window.addEventListener("touchstart", cancel, { passive: true, once: true });
+    window.addEventListener("wheel", cancel, { passive: true, once: true });
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      window.clearTimeout(timer);
+      window.removeEventListener("touchstart", cancel);
+      window.removeEventListener("wheel", cancel);
+    };
+  }, [location.key, location.pathname, navigationType]);
+
+  useEffect(() => {
+    window.__samayaHandleBack = () => {
+      const backEvent = new CustomEvent("samaya:back", { cancelable: true });
+      window.dispatchEvent(backEvent);
+      if (backEvent.defaultPrevented) {
+        return "handled";
+      }
+
+      const historyIdx = Number(window.history.state?.idx ?? 0);
+      if (historyIdx > 0) {
+        navigateRef.current(-1);
+        return "handled";
+      }
+
+      const rootPath = isAdminMode ? "/admin" : "/feed";
+      if (pathnameRef.current !== rootPath) {
+        navigateRef.current(rootPath, { replace: true });
+        return "handled";
+      }
+
+      if (!isAdminMode && getReaderLanguage() === "kn") {
+        return "exit_kn";
+      }
+      return "exit";
+    };
+
+    return () => {
+      delete window.__samayaHandleBack;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOnline) return;

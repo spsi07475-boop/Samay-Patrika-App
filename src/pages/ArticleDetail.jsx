@@ -83,11 +83,20 @@ export default function ArticleDetail() {
   }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
+  const handleBack = () => {
+    const historyIdx = Number(window.history.state?.idx ?? 0);
+    if (historyIdx > 0) {
+      navigate(-1);
+    } else {
+      navigate("/feed", { replace: true });
+    }
+  };
+
   return (
     <div className="page-shell max-w-4xl">
       <button
         type="button"
-        onClick={() => navigate(-1)}
+        onClick={handleBack}
         className="mb-5 inline-flex items-center gap-2 rounded-xl border border-patrika-line bg-white px-4 py-2.5 text-sm font-bold text-patrika-navy shadow-sm transition hover:border-patrika-marigold hover:text-patrika-marigold active:scale-95 dark:border-white/15 dark:bg-white/10 dark:text-white"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
