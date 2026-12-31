@@ -6,6 +6,7 @@ const EMPTY = { username: "", name: "", email: "", password: "", role: "admin", 
 
 export default function AdminUsers({ currentAdmin }) {
   const [users, setUsers] = useState([]);
+  const [primaryAdmin, setPrimaryAdmin] = useState(null);
   const [form, setForm] = useState(EMPTY);
   const [editingId, setEditingId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -15,6 +16,7 @@ export default function AdminUsers({ currentAdmin }) {
     try {
       const data = await getUsers();
       setUsers(Array.isArray(data?.items) ? data.items : []);
+      setPrimaryAdmin(data?.primary || null);
     } catch (err) {
       setMessage({ error: err.message || "Unable to load admin accounts.", success: "" });
     } finally {
@@ -95,7 +97,7 @@ export default function AdminUsers({ currentAdmin }) {
         </h1>
         <p className="mt-1 text-sm text-patrika-muted">
           Add additional admins who can sign in with their own credentials and appear in the Audit Log.
-          Your primary admin login always stays active.
+          Once another active admin exists, they can delete the initial demo/primary admin login.
         </p>
       </div>
 
@@ -162,12 +164,22 @@ export default function AdminUsers({ currentAdmin }) {
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => {
+            {[...(primaryAdmin ? [primaryAdmin] : []), ...users].map((user) => {
               const isSelf = Boolean(currentAdmin?.userId && currentAdmin.userId === user.id);
+              const isPrimaryRow = Boolean(user.is_primary);
+              const activeOtherAdminCount = users.filter(
+                (item) => item.is_active !== false && (item.role || "admin") === "admin"
+              ).length;
+              const disableDelete = isSelf || (isPrimaryRow && activeOtherAdminCount === 0);
               return (
                 <tr key={user.id} className="border-b border-patrika-line last:border-0 dark:border-ink-800">
                   <td className="p-4 font-bold">
                     {user.username}
+                    {isPrimaryRow && (
+                      <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                        Primary
+                      </span>
+                    )}
                     {isSelf && (
                       <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-800">
                         You
@@ -175,7 +187,7 @@ export default function AdminUsers({ currentAdmin }) {
                     )}
                   </td>
                   <td className="p-4">{user.name}</td>
-                  <td className="p-4">{user.email}</td>
+                  <td className="p-4">{user.email || "—"}</td>
                   <td className="p-4">
                     <span
                       className={`rounded px-2 py-0.5 text-xs font-bold ${
@@ -188,17 +200,25 @@ export default function AdminUsers({ currentAdmin }) {
                     </span>
                   </td>
                   <td className="p-4">
-                    <button
-                      onClick={() => edit(user)}
-                      aria-label={`Edit ${user.username}`}
-                      className="mr-3 text-blue-700"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
+                    {!isPrimaryRow && (
+                      <button
+                        onClick={() => edit(user)}
+                        aria-label={`Edit ${user.username}`}
+                        className="mr-3 text-blue-700"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                    )}
                     <button
                       onClick={() => remove(user)}
-                      disabled={isSelf}
-                      title={isSelf ? "You cannot delete your own account" : "Delete admin"}
+                      disabled={disableDelete}
+                      title={
+                        isSelf
+                          ? "You cannot delete your own account"
+                          : isPrimaryRow && activeOtherAdminCount === 0
+                            ? "Add another active admin before deleting the primary/demo admin"
+                            : "Delete admin"
+                      }
                       aria-label={`Delete ${user.username}`}
                       className="text-red-700 disabled:opacity-30"
                     >
@@ -210,7 +230,7 @@ export default function AdminUsers({ currentAdmin }) {
             })}
           </tbody>
         </table>
-        {!loading && !users.length ? (
+        {!loading && !primaryAdmin && !users.length ? (
           <p className="p-6 text-center text-sm text-patrika-muted">
             No additional admin accounts have been added yet.
           </p>
