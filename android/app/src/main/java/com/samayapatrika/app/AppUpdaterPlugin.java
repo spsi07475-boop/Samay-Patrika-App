@@ -53,6 +53,13 @@ public class AppUpdaterPlugin extends Plugin {
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final AtomicBoolean isDownloading = new AtomicBoolean(false);
 
+    @Override
+    public void load() {
+        super.load();
+        // Clean up any leftover installer APKs from already-installed or superseded updates.
+        executor.execute(this::cleanupStaleUpdateFiles);
+    }
+
     @PluginMethod
     public void canInstallPackages(PluginCall call) {
         JSObject result = new JSObject();
@@ -101,7 +108,7 @@ public class AppUpdaterPlugin extends Plugin {
                 if (parent != null && !parent.exists() && !parent.mkdirs()) {
                     throw new IllegalStateException("Could not create update directory.");
                 }
-                deleteQuietly(apkFile);
+                clearUpdateDirectory(parent);
 
                 byte[] actualDigest = downloadWithRedirects(downloadUrl, apkFile);
 
@@ -332,6 +339,56 @@ public class AppUpdaterPlugin extends Plugin {
             //noinspection ResultOfMethodCallIgnored
             file.delete();
         }
+    }
+
+    private void clearUpdateDirectory(File dir) {
+        if (dir == null || !dir.exists() || !dir.isDirectory()) {
+            return;
+        }
+        File[] files = dir.listFiles();
+        if (files == null) {
+            return;
+        }
+        for (File file : files) {
+            deleteQuietly(file);
+        }
+    }
+
+    private void cleanupStaleUpdateFiles() {
+        try {
+            Context context = getContext();
+            if (context == null) return;
+            File dir = new File(context.getCacheDir(), UPDATE_DIR);
+            if (!dir.exists() || !dir.isDirectory()) return;
+
+            File[] files = dir.listFiles();
+            if (files == null || files.length == 0) return;
+
+            PackageManager pm = context.getPackageManager();
+            PackageInfo installedInfo = pm.getPackageInfo(context.getPackageName(), 0);
+            long installedVersionCode = getVersionCode(installedInfo);
+
+            for (File file : files) {
+                if (!UPDATE_FILE.equals(file.getName()) || !file.isFile()) {
+                    deleteQuietly(file);
+                    continue;
+                }
+                PackageInfo archiveInfo = pm.getPackageArchiveInfo(file.getAbsolutePath(), 0);
+                if (archiveInfo == null || getVersionCode(archiveInfo) <= installedVersionCode) {
+                    deleteQuietly(file);
+                }
+            }
+        } catch (Exception ignored) {
+            // Best-effort cache cleanup only.
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private long getVersionCode(PackageInfo info) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return info.getLongVersionCode();
+        }
+        return info.versionCode;
     }
 
     private boolean hasInstallPermission() {
