@@ -46,13 +46,17 @@ export default function AppUpdateDialog({ update, onDismiss }) {
     setProgress({ percent: 0, downloadedBytes: 0, totalBytes: -1 });
 
     try {
-      const result = await downloadAndInstallUpdate(update.downloadUrl, (event) => {
-        setProgress({
-          percent: typeof event?.percent === "number" ? event.percent : -1,
-          downloadedBytes: event?.downloadedBytes || 0,
-          totalBytes: event?.totalBytes || -1,
-        });
-      });
+      const result = await downloadAndInstallUpdate(
+        update.downloadUrl,
+        (event) => {
+          setProgress({
+            percent: typeof event?.percent === "number" ? event.percent : -1,
+            downloadedBytes: event?.downloadedBytes || 0,
+            totalBytes: event?.totalBytes || -1,
+          });
+        },
+        update.sha256
+      );
 
       if (result?.status === "permission_required") {
         setStatus("permission");

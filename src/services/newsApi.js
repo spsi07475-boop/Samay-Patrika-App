@@ -6,7 +6,7 @@
  */
 
 import { getReaderLanguage } from "../constants";
-import { normalizeImageUrl, sanitizeArticleText } from "../utils/sanitizeArticleText";
+import { normalizeExternalUrl, normalizeImageUrl, sanitizeArticleText } from "../utils/sanitizeArticleText";
 
 const DEFAULT_API_BASE = "https://ai-news-pipeline.onrender.com";
 const BASE = (import.meta.env.VITE_NEWS_API_BASE_URL || DEFAULT_API_BASE).replace(/\/$/, "");
@@ -146,8 +146,8 @@ function adapt(a) {
     imageUrl:    normalizeImageUrl(a.image_url),
     sourceName:  a.source_name || "Unknown source",
     sourceDomain: a.source_domain || "",
-    sourceUrl:   a.source_url || "",
-    originalUrl: a.original_url || a.source_url || "",
+    sourceUrl:   normalizeExternalUrl(a.source_url),
+    originalUrl: normalizeExternalUrl(a.original_url || a.source_url),
     language:    isKannada ? "kn" : "en",
     category:    a.category    || "General",
     originalPublishedAt,
@@ -427,7 +427,7 @@ export async function getAdminArticles(page = 1, pageSize = 40, filters = {}) {
       warning: data.warning || "",
     };
   } catch (error) {
-    if (filters.status === "deleted") throw error;
+    if (error?.status === 401 || error?.status === 403 || filters.status === "deleted") throw error;
     const homepage = await getHomepage();
     const fallbackItems = [...(homepage.breaking || []), ...(homepage.latest || [])];
     if (fallbackItems.length) {
@@ -452,7 +452,7 @@ export async function runNewsArchive() {
 }
 
 export async function updateArticleCategory(id, category) {
-  return apiFetch(`/api/v1/admin/articles/${id}/category`, {
+  return apiFetch(`/api/v1/admin/articles/${encodeURIComponent(id)}/category`, {
     method: "PATCH",
     body: JSON.stringify({ category }),
   });
@@ -472,7 +472,7 @@ export async function createAdminArticle(article) {
 }
 
 export async function updateAdminArticle(id, article) {
-  const data = await apiFetch(`/api/v1/admin/articles/${id}`, {
+  const data = await apiFetch(`/api/v1/admin/articles/${encodeURIComponent(id)}`, {
     method: "PUT",
     body: JSON.stringify(article),
   });
@@ -480,33 +480,33 @@ export async function updateAdminArticle(id, article) {
 }
 
 export async function deleteAdminArticle(id) {
-  return apiFetch(`/api/v1/admin/articles/${id}`, {
+  return apiFetch(`/api/v1/admin/articles/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }
 
 export async function restoreAdminArticle(id, targetStatus = null) {
-  return apiFetch(`/api/v1/admin/articles/${id}/restore`, {
+  return apiFetch(`/api/v1/admin/articles/${encodeURIComponent(id)}/restore`, {
     method: "POST",
     body: JSON.stringify(targetStatus ? { target_status: targetStatus } : {}),
   });
 }
 
 export async function permanentDeleteAdminArticle(id) {
-  return apiFetch(`/api/v1/admin/articles/${id}/permanent`, {
+  return apiFetch(`/api/v1/admin/articles/${encodeURIComponent(id)}/permanent`, {
     method: "DELETE",
   });
 }
 
 export async function setAdminArticleStatus(id, status) {
-  return apiFetch(`/api/v1/admin/articles/${id}/status`, {
+  return apiFetch(`/api/v1/admin/articles/${encodeURIComponent(id)}/status`, {
     method: "POST",
     body: JSON.stringify({ status }),
   });
 }
 
 export async function pinAdminArticle(id, payload = {}) {
-  return apiFetch(`/api/v1/admin/articles/${id}/pin`, {
+  return apiFetch(`/api/v1/admin/articles/${encodeURIComponent(id)}/pin`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -597,7 +597,7 @@ export async function getReviewQueue() {
             content: item.article_content || "",
             category: item.article_category || "General",
             sourceName: item.source_name || "Unknown source",
-            originalUrl: item.original_url || "",
+            originalUrl: normalizeExternalUrl(item.original_url),
             publishedAt: item.published_at || item.created_at || null,
             qualityScore: item.quality_score ?? null,
             isBreaking: Boolean(item.is_breaking),
@@ -608,14 +608,14 @@ export async function getReviewQueue() {
 }
 
 export async function approveQueueArticle(queueId, payload = {}) {
-  return apiFetch(`/api/v1/admin/queue/${queueId}/approve`, {
+  return apiFetch(`/api/v1/admin/queue/${encodeURIComponent(queueId)}/approve`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
 
 export async function rejectQueueArticle(queueId, payload = {}) {
-  return apiFetch(`/api/v1/admin/queue/${queueId}/reject`, {
+  return apiFetch(`/api/v1/admin/queue/${encodeURIComponent(queueId)}/reject`, {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -636,7 +636,7 @@ export async function bulkRejectQueueArticles(articleIds, notes = "") {
 }
 
 export async function toggleBreakingNews(articleId, sendNotification = false) {
-  return apiFetch(`/api/v1/admin/articles/${articleId}/breaking`, {
+  return apiFetch(`/api/v1/admin/articles/${encodeURIComponent(articleId)}/breaking`, {
     method: "POST",
     body: JSON.stringify({ send_notification: Boolean(sendNotification) }),
   });

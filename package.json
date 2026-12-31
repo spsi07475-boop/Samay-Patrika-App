@@ -1,15 +1,15 @@
 {
   "name": "samaya-patrika",
   "private": true,
-  "version": "1.4.6",
+  "version": "1.4.7",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "build:preview": "vite build --mode preview",
     "build:user": "vite build --mode user",
     "build:admin": "vite build --mode admin",
-    "preview": "vite preview --host 0.0.0.0",
+    "preview": "vite preview --host 127.0.0.1",
     "preview:user": "vite preview --outDir dist-user --port 4173 --host 127.0.0.1",
     "preview:admin": "vite preview --outDir dist-admin --port 4174 --host 127.0.0.1",
     "cap:sync": "npm run build && npx cap sync",
@@ -19,10 +19,10 @@
     "cap:run": "npx cap run android"
   },
   "dependencies": {
-    "@capacitor/android": "^7.0.0",
+    "@capacitor/android": "^7.6.11",
     "@capacitor/browser": "^7.0.0",
-    "@capacitor/cli": "^7.0.0",
-    "@capacitor/core": "^7.0.0",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
     "@capacitor/push-notifications": "^7.0.0",
     "@capacitor/splash-screen": "^7.0.0",
     "@capacitor/status-bar": "^7.0.0",

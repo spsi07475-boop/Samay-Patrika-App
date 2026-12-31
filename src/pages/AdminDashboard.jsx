@@ -20,6 +20,7 @@ import {
 import AdminTrashPanel from "../components/admin/AdminTrashPanel";
 import ArticleEditorModal from "../components/admin/ArticleEditorModal";
 import { CATEGORIES } from "../constants";
+import { normalizeExternalUrl } from "../utils/sanitizeArticleText";
 import {
   approveQueueArticle,
   bulkAdminArticles,
@@ -899,9 +900,9 @@ export default function AdminDashboard() {
                     )}
 
                     <div className="flex flex-wrap justify-between items-center gap-3 pt-2 border-t border-patrika-line dark:border-ink-800">
-                      {item.article.originalUrl ? (
+                      {normalizeExternalUrl(item.article.originalUrl) ? (
                         <a
-                          href={item.article.originalUrl}
+                          href={normalizeExternalUrl(item.article.originalUrl)}
                           target="_blank"
                           rel="noreferrer"
                           className="text-xs text-patrika-blue hover:underline"
@@ -998,9 +999,11 @@ export default function AdminDashboard() {
                   {archiveInfo.archives.slice(0, 20).map((item) => (
                     <li key={item.name} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                       <span className="min-w-0 truncate font-semibold text-ink-700 dark:text-ink-200">{item.name}</span>
-                      <a href={item.html_url} target="_blank" rel="noreferrer" className="shrink-0 font-bold text-patrika-blue hover:underline">
-                        Open in GitHub
-                      </a>
+                      {normalizeExternalUrl(item.html_url) ? (
+                        <a href={normalizeExternalUrl(item.html_url)} target="_blank" rel="noreferrer" className="shrink-0 font-bold text-patrika-blue hover:underline">
+                          Open in GitHub
+                        </a>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

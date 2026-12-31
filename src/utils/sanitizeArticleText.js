@@ -1,15 +1,19 @@
 const ENTITY_PATTERN = /&(?:#\d+|#x[\da-f]+|[a-z][\da-z]+);/i;
+const ENTITY_GLOBAL_PATTERN = /&(?:#\d+|#x[\da-f]+|[a-z][\da-z]+);/gi;
 const TAG_PATTERN = /<\/?[a-z][\s\S]*>/i;
 const DANGEROUS_BLOCK_PATTERN = /<(script|style|iframe|object|embed|noscript|template|svg|math)\b[\s\S]*?<\/\1>/gi;
 
+function decodeSingleEntity(entity) {
+  const doc = new DOMParser().parseFromString(`<!doctype html><body>${entity}</body>`, "text/html");
+  return doc.body?.textContent ?? entity;
+}
+
 function decodeEntities(value) {
   let text = String(value || "");
-  if (!ENTITY_PATTERN.test(text) || typeof document === "undefined") return text;
+  if (!ENTITY_PATTERN.test(text) || typeof DOMParser === "undefined") return text;
 
-  const textarea = document.createElement("textarea");
   for (let i = 0; i < 3 && ENTITY_PATTERN.test(text); i += 1) {
-    textarea.innerHTML = text;
-    const decoded = textarea.value;
+    const decoded = text.replace(ENTITY_GLOBAL_PATTERN, (entity) => decodeSingleEntity(entity));
     if (decoded === text) break;
     text = decoded;
   }
@@ -64,5 +68,20 @@ export function normalizeImageUrl(value) {
   if (trimmed.startsWith("//")) return `https:${trimmed}`;
   if (trimmed.startsWith("http://")) return `https://${trimmed.slice(7)}`;
   if (trimmed.startsWith("https://")) return trimmed;
+  return "";
+}
+
+export function normalizeExternalUrl(value) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return parsed.toString();
+    }
+  } catch {
+    // Reject malformed or relative URLs for external links
+  }
   return "";
 }

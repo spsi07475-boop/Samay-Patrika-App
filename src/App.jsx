@@ -14,7 +14,18 @@ import Feed from "./pages/Feed";
 import Home from "./pages/Home";
 import NotificationToast from "./components/NotificationToast";
 
+const MAX_SCROLL_ENTRIES = 100;
 const scrollPositions = new Map();
+
+function saveScrollPosition(key, y) {
+  if (!key) return;
+  if (scrollPositions.has(key)) scrollPositions.delete(key);
+  scrollPositions.set(key, y);
+  if (scrollPositions.size > MAX_SCROLL_ENTRIES) {
+    const oldestKey = scrollPositions.keys().next().value;
+    scrollPositions.delete(oldestKey);
+  }
+}
 
 const isAdminMode = import.meta.env.VITE_APP_MODE === "admin";
 const AdminPortal = isAdminMode ? lazy(() => import("./pages/AdminPortal")) : null;
@@ -46,7 +57,7 @@ export default function App() {
     const pathname = location.pathname;
     const saveScroll = () => {
       if (key && pathname !== "/feed") {
-        scrollPositions.set(key, window.scrollY || 0);
+        saveScrollPosition(key, window.scrollY || 0);
       }
     };
     window.addEventListener("scroll", saveScroll, { passive: true });

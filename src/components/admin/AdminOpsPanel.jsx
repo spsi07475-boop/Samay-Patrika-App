@@ -19,6 +19,7 @@ import {
   getSchedulerLogs,
   getSchedulerStatus,
 } from "../../services/newsApi";
+import { normalizeExternalUrl } from "../../utils/sanitizeArticleText";
 
 export default function AdminOpsPanel({ onNotify }) {
   const [section, setSection] = useState("sources"); // sources, scheduler, runs, backups
@@ -326,9 +327,9 @@ export default function AdminOpsPanel({ onNotify }) {
                   >
                     Inspect
                   </button>
-                  {b.html_url && (
+                  {normalizeExternalUrl(b.html_url) && (
                     <a
-                      href={b.html_url}
+                      href={normalizeExternalUrl(b.html_url)}
                       target="_blank"
                       rel="noreferrer"
                       className="rounded-lg bg-patrika-navy px-3 py-1.5 text-xs font-bold text-white"
