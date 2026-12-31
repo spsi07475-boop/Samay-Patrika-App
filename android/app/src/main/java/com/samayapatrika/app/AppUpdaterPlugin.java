@@ -1,5 +1,7 @@
 package com.samayapatrika.app;
 
+import android.app.Activity;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
@@ -21,6 +23,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -41,7 +44,9 @@ public class AppUpdaterPlugin extends Plugin {
     private static final int READ_TIMEOUT_MS = 30000;
     private static final long MAX_APK_BYTES = 100L * 1024L * 1024L;
     private static final String UPDATE_DIR = "updates";
-    private static final String UPDATE_FILE = "samaya-patrika-update.apk";
+    private static final String UPDATE_FILE_PREFIX = "samaya-patrika-update-";
+    private static final String UPDATE_FILE_SUFFIX = ".apk";
+    private static final String TEMP_FILE_SUFFIX = ".part";
     private static final String ALLOWED_RELEASE_HOST = "github.com";
     private static final String ALLOWED_RELEASE_PATH_PREFIX = "/spsi07475-boop/Samay-Patrika-Releases/releases/download/";
     private static final Set<String> ALLOWED_ASSET_HOSTS = new HashSet<>(Arrays.asList(
@@ -102,21 +107,27 @@ public class AppUpdaterPlugin extends Plugin {
 
         final byte[] requiredDigest = expectedDigest;
         executor.execute(() -> {
-            File apkFile = getUpdateFile();
+            File updateDir = new File(getContext().getCacheDir(), UPDATE_DIR);
+            String stamp = String.valueOf(System.currentTimeMillis());
+            File tempFile = new File(updateDir, UPDATE_FILE_PREFIX + stamp + TEMP_FILE_SUFFIX);
+            File apkFile = new File(updateDir, UPDATE_FILE_PREFIX + stamp + UPDATE_FILE_SUFFIX);
             try {
-                File parent = apkFile.getParentFile();
-                if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                if (!updateDir.exists() && !updateDir.mkdirs()) {
                     throw new IllegalStateException("Could not create update directory.");
                 }
-                clearUpdateDirectory(parent);
+                clearUpdateDirectory(updateDir);
 
-                byte[] actualDigest = downloadWithRedirects(downloadUrl, apkFile);
+                byte[] actualDigest = downloadWithRedirects(downloadUrl, tempFile);
 
-                if (!apkFile.exists() || apkFile.length() <= 0) {
+                if (!tempFile.exists() || tempFile.length() <= 0) {
                     throw new IllegalStateException("Downloaded APK file is empty.");
                 }
                 if (requiredDigest != null && !MessageDigest.isEqual(requiredDigest, actualDigest)) {
                     throw new SecurityException("Downloaded update checksum mismatch.");
+                }
+
+                if (!tempFile.renameTo(apkFile)) {
+                    throw new IOException("Could not finalize downloaded update file.");
                 }
 
                 verifyApkMatchesInstalledApp(apkFile);
@@ -133,6 +144,7 @@ public class AppUpdaterPlugin extends Plugin {
                 result.put("status", "installer_launched");
                 call.resolve(result);
             } catch (Exception e) {
+                deleteQuietly(tempFile);
                 deleteQuietly(apkFile);
                 call.reject("Update download failed: " + e.getMessage(), e);
             } finally {
@@ -143,8 +155,8 @@ public class AppUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void installDownloadedApk(PluginCall call) {
-        File apkFile = getUpdateFile();
-        if (!apkFile.exists() || apkFile.length() <= 0 || apkFile.length() > MAX_APK_BYTES) {
+        File apkFile = findLatestUpdateApk();
+        if (apkFile == null || !apkFile.exists() || apkFile.length() <= 0 || apkFile.length() > MAX_APK_BYTES) {
             deleteQuietly(apkFile);
             call.reject("No valid downloaded update APK found.");
             return;
@@ -330,8 +342,31 @@ public class AppUpdaterPlugin extends Plugin {
         return sb.toString();
     }
 
-    private File getUpdateFile() {
-        return new File(new File(getContext().getCacheDir(), UPDATE_DIR), UPDATE_FILE);
+    private File findLatestUpdateApk() {
+        File dir = new File(getContext().getCacheDir(), UPDATE_DIR);
+        if (!dir.exists() || !dir.isDirectory()) {
+            return null;
+        }
+        File[] files = dir.listFiles();
+        if (files == null) {
+            return null;
+        }
+        File newest = null;
+        for (File file : files) {
+            if (!file.isFile() || !isManagedUpdateApk(file.getName())) {
+                continue;
+            }
+            if (newest == null || file.lastModified() > newest.lastModified()) {
+                newest = file;
+            }
+        }
+        return newest;
+    }
+
+    private boolean isManagedUpdateApk(String name) {
+        return name != null
+            && name.startsWith(UPDATE_FILE_PREFIX)
+            && name.endsWith(UPDATE_FILE_SUFFIX);
     }
 
     private void deleteQuietly(File file) {
@@ -369,7 +404,7 @@ public class AppUpdaterPlugin extends Plugin {
             long installedVersionCode = getVersionCode(installedInfo);
 
             for (File file : files) {
-                if (!UPDATE_FILE.equals(file.getName()) || !file.isFile()) {
+                if (!file.isFile() || !isManagedUpdateApk(file.getName())) {
                     deleteQuietly(file);
                     continue;
                 }
@@ -422,8 +457,20 @@ public class AppUpdaterPlugin extends Plugin {
 
         Intent intent = new Intent(Intent.ACTION_VIEW);
         intent.setDataAndType(apkUri, "application/vnd.android.package-archive");
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-        context.startActivity(intent);
+        intent.setClipData(ClipData.newRawUri("Samaya Patrika Update", apkUri));
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+
+        Activity activity = getActivity();
+        if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
+            activity.runOnUiThread(() -> {
+                if (!activity.isFinishing() && !activity.isDestroyed()) {
+                    activity.startActivity(intent);
+                }
+            });
+        } else {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(intent);
+        }
     }
 
     private byte[] downloadWithRedirects(String initialUrl, File targetFile) throws Exception {
@@ -497,6 +544,11 @@ public class AppUpdaterPlugin extends Plugin {
                         }
                     }
                     output.flush();
+                    output.getFD().sync();
+                }
+
+                if (totalBytes > 0 && downloadedBytes != totalBytes) {
+                    throw new IOException("Incomplete update download (" + downloadedBytes + " of " + totalBytes + " bytes).");
                 }
 
                 emitProgress(100, downloadedBytes, totalBytes > 0 ? totalBytes : downloadedBytes);

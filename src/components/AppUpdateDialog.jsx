@@ -184,7 +184,15 @@ export default function AppUpdateDialog({ update, onDismiss }) {
             >
               <Download className="h-4 w-4" /> Install update
             </button>
-          ) : status === "launched" ? null : (
+          ) : status === "launched" ? (
+            <button
+              type="button"
+              onClick={handleRetryInstall}
+              className="inline-flex items-center gap-2 rounded-md bg-patrika-navy px-4 py-2.5 text-sm font-bold text-white dark:bg-white dark:text-patrika-navy"
+            >
+              <RefreshCw className="h-4 w-4" /> Open installer again
+            </button>
+          ) : (
             <button
               type="button"
               onClick={handleUpdate}
