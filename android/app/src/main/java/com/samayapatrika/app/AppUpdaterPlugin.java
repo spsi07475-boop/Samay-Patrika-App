@@ -132,17 +132,15 @@ public class AppUpdaterPlugin extends Plugin {
 
                 verifyApkMatchesInstalledApp(apkFile);
 
-                JSObject result = new JSObject();
                 if (!hasInstallPermission()) {
                     openUnknownAppSourcesSettings();
+                    JSObject result = new JSObject();
                     result.put("status", "permission_required");
                     call.resolve(result);
                     return;
                 }
 
-                launchInstaller(apkFile);
-                result.put("status", "installer_launched");
-                call.resolve(result);
+                launchInstaller(apkFile, call);
             } catch (Exception e) {
                 deleteQuietly(tempFile);
                 deleteQuietly(apkFile);
@@ -155,37 +153,36 @@ public class AppUpdaterPlugin extends Plugin {
 
     @PluginMethod
     public void installDownloadedApk(PluginCall call) {
-        File apkFile = findLatestUpdateApk();
-        if (apkFile == null || !apkFile.exists() || apkFile.length() <= 0 || apkFile.length() > MAX_APK_BYTES) {
-            deleteQuietly(apkFile);
-            call.reject("No valid downloaded update APK found.");
-            return;
-        }
+        executor.execute(() -> {
+            File apkFile = findLatestUpdateApk();
+            if (apkFile == null || !apkFile.exists() || apkFile.length() <= 0 || apkFile.length() > MAX_APK_BYTES) {
+                deleteQuietly(apkFile);
+                call.reject("No valid downloaded update APK found.");
+                return;
+            }
 
-        try {
-            verifyApkMatchesInstalledApp(apkFile);
-        } catch (Exception e) {
-            deleteQuietly(apkFile);
-            call.reject("Downloaded update failed verification: " + e.getMessage(), e);
-            return;
-        }
+            try {
+                verifyApkMatchesInstalledApp(apkFile);
+            } catch (Exception e) {
+                deleteQuietly(apkFile);
+                call.reject("Downloaded update failed verification: " + e.getMessage(), e);
+                return;
+            }
 
-        if (!hasInstallPermission()) {
-            openUnknownAppSourcesSettings();
-            JSObject result = new JSObject();
-            result.put("status", "permission_required");
-            call.resolve(result);
-            return;
-        }
+            if (!hasInstallPermission()) {
+                openUnknownAppSourcesSettings();
+                JSObject result = new JSObject();
+                result.put("status", "permission_required");
+                call.resolve(result);
+                return;
+            }
 
-        try {
-            launchInstaller(apkFile);
-            JSObject result = new JSObject();
-            result.put("status", "installer_launched");
-            call.resolve(result);
-        } catch (Exception e) {
-            call.reject("Could not launch installer: " + e.getMessage(), e);
-        }
+            try {
+                launchInstaller(apkFile, call);
+            } catch (Exception e) {
+                call.reject("Could not launch installer: " + e.getMessage(), e);
+            }
+        });
     }
 
     private String getExpectedApkName() {
@@ -291,15 +288,43 @@ public class AppUpdaterPlugin extends Plugin {
             throw new SecurityException("Downloaded APK package name does not match this app.");
         }
 
-        Set<String> installedDigests = getSignerDigests(installedInfo);
-        Set<String> archiveDigests = getSignerDigests(archiveInfo);
+        long installedVersionCode = getVersionCode(installedInfo);
+        long archiveVersionCode = getVersionCode(archiveInfo);
+        if (archiveVersionCode <= installedVersionCode) {
+            throw new SecurityException(
+                "Downloaded APK version (" + archiveVersionCode + ") is not newer than installed version (" + installedVersionCode + ")."
+            );
+        }
 
-        if (installedDigests.isEmpty() || archiveDigests.isEmpty()) {
+        verifySigningCertificates(installedInfo, archiveInfo);
+    }
+
+    private void verifySigningCertificates(PackageInfo installedInfo, PackageInfo archiveInfo) throws Exception {
+        Set<String> installedCurrentDigests = getSignerDigests(extractCurrentSignatures(installedInfo));
+        Set<String> archiveCurrentDigests = getSignerDigests(extractCurrentSignatures(archiveInfo));
+
+        if (installedCurrentDigests.isEmpty() || archiveCurrentDigests.isEmpty()) {
             throw new SecurityException("Could not verify APK signing certificates.");
         }
-        if (!installedDigests.containsAll(archiveDigests)) {
-            throw new SecurityException("Downloaded APK signing certificate does not match this app.");
+        if (installedCurrentDigests.equals(archiveCurrentDigests)) {
+            return;
         }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+            && installedInfo.signingInfo != null
+            && archiveInfo.signingInfo != null
+            && !installedInfo.signingInfo.hasMultipleSigners()
+            && !archiveInfo.signingInfo.hasMultipleSigners()) {
+            Set<String> installedHistory = getSignerDigests(installedInfo.signingInfo.getSigningCertificateHistory());
+            Set<String> archiveHistory = getSignerDigests(archiveInfo.signingInfo.getSigningCertificateHistory());
+            boolean rotatedFromInstalled = archiveHistory.containsAll(installedCurrentDigests);
+            boolean archiveIsOlderKey = installedHistory.containsAll(archiveCurrentDigests);
+            if (rotatedFromInstalled && !archiveIsOlderKey) {
+                return;
+            }
+        }
+
+        throw new SecurityException("Downloaded APK signing certificate does not match this app.");
     }
 
     @SuppressWarnings("deprecation")
@@ -307,9 +332,8 @@ public class AppUpdaterPlugin extends Plugin {
         return PackageManager.GET_SIGNATURES;
     }
 
-    private Set<String> getSignerDigests(PackageInfo info) throws Exception {
+    private Set<String> getSignerDigests(Signature[] signatures) throws Exception {
         Set<String> digests = new HashSet<>();
-        Signature[] signatures = extractSignatures(info);
         if (signatures == null) {
             return digests;
         }
@@ -323,13 +347,11 @@ public class AppUpdaterPlugin extends Plugin {
     }
 
     @SuppressWarnings("deprecation")
-    private Signature[] extractSignatures(PackageInfo info) {
+    private Signature[] extractCurrentSignatures(PackageInfo info) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             SigningInfo signingInfo = info.signingInfo;
             if (signingInfo == null) return null;
-            return signingInfo.hasMultipleSigners()
-                ? signingInfo.getApkContentsSigners()
-                : signingInfo.getSigningCertificateHistory();
+            return signingInfo.getApkContentsSigners();
         }
         return info.signatures;
     }
@@ -445,7 +467,7 @@ public class AppUpdaterPlugin extends Plugin {
         }
     }
 
-    private void launchInstaller(File apkFile) throws Exception {
+    private void launchInstaller(File apkFile, PluginCall call) throws Exception {
         verifyApkMatchesInstalledApp(apkFile);
 
         Context context = getContext();
@@ -463,13 +485,25 @@ public class AppUpdaterPlugin extends Plugin {
         Activity activity = getActivity();
         if (activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
             activity.runOnUiThread(() -> {
-                if (!activity.isFinishing() && !activity.isDestroyed()) {
+                try {
+                    if (activity.isFinishing() || activity.isDestroyed()) {
+                        call.reject("App closed before the update installer could open.");
+                        return;
+                    }
                     activity.startActivity(intent);
+                    JSObject result = new JSObject();
+                    result.put("status", "installer_launched");
+                    call.resolve(result);
+                } catch (Exception e) {
+                    call.reject("Could not launch installer: " + e.getMessage(), e);
                 }
             });
         } else {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
+            JSObject result = new JSObject();
+            result.put("status", "installer_launched");
+            call.resolve(result);
         }
     }
 
@@ -485,6 +519,7 @@ public class AppUpdaterPlugin extends Plugin {
                 connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
                 connection.setReadTimeout(READ_TIMEOUT_MS);
                 connection.setRequestProperty("Accept", "application/octet-stream");
+                connection.setRequestProperty("Accept-Encoding", "identity");
                 connection.connect();
 
                 int code = connection.getResponseCode();
@@ -573,6 +608,7 @@ public class AppUpdaterPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        isDownloading.set(false);
         executor.shutdownNow();
         super.handleOnDestroy();
     }

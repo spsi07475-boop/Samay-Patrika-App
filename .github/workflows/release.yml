@@ -18,7 +18,7 @@ on:
 jobs:
   release:
     permissions:
-      contents: write
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,6 +63,17 @@ jobs:
             echo "Tag $ACTUAL_TAG does not match package version $EXPECTED_TAG"
             exit 1
           fi
+          GRADLE_VERSION_NAME=$(awk '/^[[:space:]]*versionName[[:space:]]*"/ { gsub(/.*versionName[[:space:]]*"|".*/, ""); print; exit }' android/app/build.gradle)
+          GRADLE_VERSION_CODE=$(awk '/^[[:space:]]*versionCode[[:space:]]*[0-9]+/ { match($0, /[0-9]+/); print substr($0, RSTART, RLENGTH); exit }' android/app/build.gradle)
+          if [ -z "$GRADLE_VERSION_NAME" ] || [ "$GRADLE_VERSION_NAME" != "$VERSION" ]; then
+            echo "android/app/build.gradle versionName ('$GRADLE_VERSION_NAME') does not match package.json version ('$VERSION')"
+            exit 1
+          fi
+          if [ -z "$GRADLE_VERSION_CODE" ] || [ "$GRADLE_VERSION_CODE" -lt 1 ]; then
+            echo "android/app/build.gradle versionCode ('$GRADLE_VERSION_CODE') must be a positive integer"
+            exit 1
+          fi
+          echo "Validated version $VERSION (versionCode $GRADLE_VERSION_CODE)"
 
       - name: Install dependencies
         run: npm ci
@@ -111,15 +122,49 @@ jobs:
           ./gradlew assembleAdminRelease --no-daemon
           cp app/build/outputs/apk/admin/release/*.apk ../samaya-patrika-admin.apk
 
-      - name: Verify APK signatures
+      - name: Verify APK signatures and metadata
         shell: bash
         run: |
-          APKSIGNER="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/apksigner"
-          if [ -f samaya-patrika-user.apk ]; then
-            "$APKSIGNER" verify --verbose samaya-patrika-user.apk
-          fi
-          if [ -f samaya-patrika-admin.apk ]; then
-            "$APKSIGNER" verify --verbose samaya-patrika-admin.apk
+          BUILD_TOOLS_DIR="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
+          AAPT2="$BUILD_TOOLS_DIR/aapt2"
+          EXPECTED_VERSION_NAME=$(node -p "require('./package.json').version")
+          EXPECTED_VERSION_CODE=$(awk '/^[[:space:]]*versionCode[[:space:]]*[0-9]+/ { match($0, /[0-9]+/); print substr($0, RSTART, RLENGTH); exit }' android/app/build.gradle)
+          USER_CERT=""
+          ADMIN_CERT=""
+
+          for APK in samaya-patrika-user.apk samaya-patrika-admin.apk; do
+            if [ -f "$APK" ]; then
+              VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "$APK")
+              echo "$VERIFY_OUT"
+              CERT_SHA=$(awk 'match($0, /SHA-256 digest:[[:space:]]*[0-9a-fA-F]+/) { s = substr($0, RSTART, RLENGTH); sub(/.*digest:[[:space:]]*/, "", s); print tolower(s); exit }' <<< "$VERIFY_OUT")
+              if [ -z "$CERT_SHA" ]; then
+                echo "Could not extract signing certificate SHA-256 for $APK"
+                exit 1
+              fi
+              if [ "$APK" = "samaya-patrika-user.apk" ]; then USER_CERT="$CERT_SHA"; fi
+              if [ "$APK" = "samaya-patrika-admin.apk" ]; then ADMIN_CERT="$CERT_SHA"; fi
+
+              if [ -x "$AAPT2" ]; then
+                AAPT2_OUT=$("$AAPT2" dump badging "$APK")
+                BADGING=$(awk 'NR==1 { print }' <<< "$AAPT2_OUT")
+                echo "$BADGING"
+                if ! grep -q "versionCode='$EXPECTED_VERSION_CODE'" <<< "$BADGING"; then
+                  echo "$APK versionCode does not match $EXPECTED_VERSION_CODE"
+                  exit 1
+                fi
+                if ! grep -q "versionName='$EXPECTED_VERSION_NAME'" <<< "$BADGING"; then
+                  echo "$APK versionName does not match $EXPECTED_VERSION_NAME"
+                  exit 1
+                fi
+              fi
+              sha256sum "$APK"
+            fi
+          done
+
+          if [ -n "$USER_CERT" ] && [ -n "$ADMIN_CERT" ] && [ "$USER_CERT" != "$ADMIN_CERT" ]; then
+            echo "User and Admin APKs were not signed with the same certificate"
+            exit 1
           fi
 
       - name: Publish GitHub Release
@@ -147,3 +192,9 @@ jobs:
         with:
           name: samaya-patrika-admin
           path: samaya-patrika-admin.apk
+
+      - name: Clean up signing files
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/release.jks" android/keystore.properties

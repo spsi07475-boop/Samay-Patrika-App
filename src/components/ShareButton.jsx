@@ -1,23 +1,55 @@
+import { Capacitor } from "@capacitor/core";
 import { Check, Copy, Share2 } from "lucide-react";
 import { useState } from "react";
+import { normalizeExternalUrl } from "../utils/sanitizeArticleText";
+
+function isLocalhostUrl(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  } catch {
+    return true;
+  }
+}
+
+function getShareUrl(article) {
+  const sourceUrl = normalizeExternalUrl(article?.originalUrl || article?.sourceUrl);
+  if (sourceUrl) return sourceUrl;
+  if (!Capacitor.isNativePlatform() && typeof window !== "undefined") {
+    const href = window.location.href;
+    if (!isLocalhostUrl(href)) return href;
+  }
+  return "";
+}
 
 export default function ShareButton({ article, variant = "icon" }) {
   const [copied, setCopied] = useState(false);
+  const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   async function handleShare() {
-    const shareData = {
-      title: article.title,
-      text: article.summary,
-      url: window.location.href,
-    };
+    const title = String(article?.title || "").trim();
+    const text = String(article?.summary || "").trim();
+    const url = getShareUrl(article);
+
+    const shareData = {};
+    if (title) shareData.title = title;
+    if (text) shareData.text = text;
+    if (url) shareData.url = url;
+
+    if (!shareData.title && !shareData.text && !shareData.url) {
+      return;
+    }
 
     try {
-      if (navigator.share) {
+      if (canNativeShare) {
         await navigator.share(shareData);
         return;
       }
 
-      await navigator.clipboard.writeText(shareData.url);
+      const fallbackText = url
+        ? [title, url].filter(Boolean).join("\n\n")
+        : [title, text].filter(Boolean).join("\n\n");
+      await navigator.clipboard.writeText(fallbackText);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch {
@@ -25,7 +57,7 @@ export default function ShareButton({ article, variant = "icon" }) {
     }
   }
 
-  const Icon = copied ? Check : navigator.share ? Share2 : Copy;
+  const Icon = copied ? Check : canNativeShare ? Share2 : Copy;
 
   return (
     <button
